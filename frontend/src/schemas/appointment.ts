@@ -41,6 +41,7 @@ export const createAppointmentSchema = z.object({
   barber_id: z.string().uuid(),
   barber_profile_id: z.string().uuid(),
   scheduled_at: z.string(),
+  timezone: z.string().optional(),
   notes: z.string().optional(),
   services: z.array(z.object({
     service_id: z.string().uuid().optional(),

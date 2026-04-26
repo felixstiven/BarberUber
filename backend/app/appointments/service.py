@@ -15,11 +15,15 @@ from app.appointments.schemas import (
     AppointmentCreate,
     AppointmentUpdate,
     AppointmentServiceCreate,
+    AppointmentResponse,
+    AppointmentDetailResponse,
+    AppointmentServiceResponse,
     ReviewCreate,
-    ReviewUpdate,
+    ReviewResponse,
     PaymentCreate,
-    PaymentUpdate,
+    PaymentResponse,
     ChatMessageCreate,
+    ChatMessageResponse,
 )
 from app.barbers.repository import BarberRepository
 from app.exceptions import (
@@ -36,6 +40,7 @@ class AppointmentService:
         self.payment_repo = PaymentRepository(db)
         self.chat_repo = ChatRepository(db)
         self.barber_repo = BarberRepository(db)
+        self.db = db
 
     async def create_appointment(
         self,
@@ -46,13 +51,22 @@ class AppointmentService:
         if not barber:
             raise NotFoundException("Barbero no encontrado")
 
-        scheduled_at = data.scheduled_at
-        if scheduled_at < datetime.now(timezone.utc):
+        scheduled_at_str = data.scheduled_at
+        if scheduled_at_str.endswith('Z'):
+            scheduled_at_str = scheduled_at_str.replace('Z', '+00:00')
+        scheduled_at = datetime.fromisoformat(scheduled_at_str)
+        if scheduled_at.tzinfo is None:
+            scheduled_at = scheduled_at.replace(tzinfo=timezone.utc)
+        scheduled_at_utc = scheduled_at.astimezone(timezone.utc)
+        if scheduled_at_utc < datetime.now(timezone.utc):
             raise ConflictException("No puedes agendar en el pasado")
 
         if barber.blocked_slots:
             for slot in barber.blocked_slots:
-                if slot.start_datetime <= scheduled_at <= slot.end_datetime:
+                slot_start = slot.start_datetime.astimezone(timezone.utc)
+                slot_end = slot.end_datetime.astimezone(timezone.utc)
+                apt_time = scheduled_at_utc
+                if slot_start <= apt_time <= slot_end:
                     raise ConflictException(
                         f"El barbero no está disponible en ese horario"
                     )
@@ -61,13 +75,14 @@ class AppointmentService:
             client_id=client_id,
             barber_id=data.barber_id,
             barber_profile_id=data.barber_profile_id,
-            scheduled_at=scheduled_at,
+            scheduled_at=scheduled_at_utc,
             notes=data.notes,
         )
 
         total_price = Decimal(0)
+        services_list = []
         for service_data in data.services:
-            await self.repo.add_service(
+            service = await self.repo.add_service(
                 appointment_id=appointment.id,
                 service_id=service_data.service_id,
                 name=service_data.name,
@@ -75,21 +90,25 @@ class AppointmentService:
                 duration_minutes=service_data.duration_minutes,
             )
             total_price += service_data.price
+            services_list.append(AppointmentServiceResponse.model_validate(service).model_dump())
 
         if total_price > 0:
-            await self.repo.update_total_price(appointment, total_price)
+            appointment = await self.repo.update_total_price(appointment, total_price)
 
         return {
-            "id": appointment.id,
-            "client_id": appointment.client_id,
-            "barber_id": appointment.barber_id,
-            "barber_profile_id": appointment.barber_profile_id,
+            "id": str(appointment.id),
+            "client_id": str(appointment.client_id),
+            "barber_id": str(appointment.barber_id),
+            "barber_profile_id": str(appointment.barber_profile_id),
             "status": appointment.status,
             "scheduled_at": appointment.scheduled_at,
             "notes": appointment.notes,
             "total_price": appointment.total_price,
             "is_paid": appointment.is_paid,
+            "payment_method": appointment.payment_method,
+            "services": services_list,
             "created_at": appointment.created_at,
+            "updated_at": appointment.updated_at,
         }
 
     async def get_appointment(
@@ -98,29 +117,7 @@ class AppointmentService:
         appointment = await self.repo.get_by_id(appointment_id)
         if not appointment:
             return None
-
-        return {
-            "id": appointment.id,
-            "client_id": appointment.client_id,
-            "barber_id": appointment.barber_id,
-            "barber_profile_id": appointment.barber_profile_id,
-            "status": appointment.status,
-            "scheduled_at": appointment.scheduled_at,
-            "notes": appointment.notes,
-            "total_price": appointment.total_price,
-            "is_paid": appointment.is_paid,
-            "payment_method": appointment.payment_method,
-            "services": [
-                {
-                    "id": s.id,
-                    "name": s.name,
-                    "price": s.price,
-                    "duration_minutes": s.duration_minutes,
-                }
-                for s in appointment.services
-            ],
-            "created_at": appointment.created_at,
-        }
+        return AppointmentDetailResponse.model_validate(appointment).model_dump()
 
     async def list_appointments(
         self,
@@ -129,10 +126,18 @@ class AppointmentService:
         status: Optional[str] = None,
         page: int = 1,
         limit: int = 20,
-    ) -> tuple[list, int]:
+    ) -> tuple[list[dict], int]:
         if role == "barber":
-            return await self.repo.list_for_barber(user_id, status, page, limit)
-        return await self.repo.list_for_client(user_id, status, page, limit)
+            appointments, total = await self.repo.list_for_barber(
+                user_id, status, page, limit
+            )
+        else:
+            appointments, total = await self.repo.list_for_client(
+                user_id, status, page, limit
+            )
+
+        items = [AppointmentResponse.model_validate(apt).model_dump() for apt in appointments]
+        return items, total
 
     async def update_appointment(
         self,
@@ -259,13 +264,7 @@ class AppointmentService:
 
         await self._update_barber_rating(appointment.barber_profile_id)
 
-        return {
-            "id": review.id,
-            "appointment_id": review.appointment_id,
-            "rating": review.rating,
-            "comment": review.comment,
-            "created_at": review.created_at,
-        }
+        return ReviewResponse.model_validate(review).model_dump()
 
     async def _update_barber_rating(self, barber_profile_id: uuid.UUID) -> None:
         reviews, _ = await self.review_repo.list_for_barber(barber_profile_id, 1, 1000)
@@ -312,14 +311,7 @@ class AppointmentService:
         appointment.payment_method = data.method
         await self.db.flush()
 
-        return {
-            "id": payment.id,
-            "appointment_id": payment.appointment_id,
-            "method": payment.method,
-            "status": payment.status,
-            "amount": payment.amount,
-            "created_at": payment.created_at,
-        }
+        return PaymentResponse.model_validate(payment).model_dump()
 
     async def confirm_payment(
         self, payment_id: uuid.UUID, barber_id: uuid.UUID
@@ -362,13 +354,7 @@ class AppointmentService:
         await self.chat_repo.mark_as_read(appointment_id, user_id)
 
         return [
-            {
-                "id": m.id,
-                "sender_id": m.sender_id,
-                "content": m.content,
-                "is_read": m.is_read,
-                "created_at": m.created_at,
-            }
+            ChatMessageResponse.model_validate(m).model_dump()
             for m in messages
         ]
 
@@ -391,9 +377,4 @@ class AppointmentService:
             content=data.content,
         )
 
-        return {
-            "id": message.id,
-            "sender_id": message.sender_id,
-            "content": message.content,
-            "created_at": message.created_at,
-        }
+        return ChatMessageResponse.model_validate(message).model_dump()

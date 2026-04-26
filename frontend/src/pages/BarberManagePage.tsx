@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { MainLayout } from '../components/layout/MainLayout';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
-import { useMyBarberProfile, useCreateBarberProfile, useUpdateBarberProfile, useAddBarberService, useDeleteBarberService, useAddSchedule } from '../hooks/use-barber';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
+import { useMyBarberProfile, useCreateBarberProfile, useUpdateBarberProfile, useAddBarberService, useDeleteBarberService, useAddSchedule, useDeleteSchedule } from '../hooks/use-barber';
 
 const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
@@ -13,6 +14,7 @@ export function BarberManagePage() {
   const addService = useAddBarberService();
   const deleteService = useDeleteBarberService();
   const addSchedule = useAddSchedule();
+  const deleteSchedule = useDeleteSchedule();
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -26,6 +28,13 @@ export function BarberManagePage() {
   const [newEndTime, setNewEndTime] = useState('18:00');
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState<'profile' | 'services' | 'schedule'>('profile');
+
+  const [confirmDelete, setConfirmDelete] = useState<{
+    type: 'service' | 'schedule';
+    id: string;
+    name: string;
+  } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   if (isLoading) {
     return (
@@ -153,6 +162,23 @@ export function BarberManagePage() {
     }
   };
 
+  const handleDeleteConfirm = async () => {
+    if (!confirmDelete) return;
+    setIsDeleting(true);
+    try {
+      if (confirmDelete.type === 'service') {
+        await deleteService.mutateAsync(confirmDelete.id);
+      } else {
+        await deleteSchedule.mutateAsync(confirmDelete.id);
+      }
+      setConfirmDelete(null);
+    } catch (err: any) {
+      setError(err.message || 'Error al eliminar');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   return (
     <MainLayout>
       <div className="max-w-2xl mx-auto px-4 py-8">
@@ -277,7 +303,7 @@ export function BarberManagePage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => deleteService.mutate(service.id)}
+                      onClick={() => setConfirmDelete({ type: 'service', id: service.id, name: service.name })}
                     >
                       Eliminar
                     </Button>
@@ -324,15 +350,36 @@ export function BarberManagePage() {
               {profile.schedules?.map((schedule) => (
                 <div key={schedule.id} className="flex justify-between items-center p-3 bg-white border rounded-lg">
                   <span className="font-medium">{DAYS[schedule.day_of_week]}</span>
-                  <span className="text-gray-600">
-                    {schedule.start_time} - {schedule.end_time}
-                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-gray-600">
+                      {schedule.start_time} - {schedule.end_time}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setConfirmDelete({ type: 'schedule', id: schedule.id, name: DAYS[schedule.day_of_week] })}
+                    >
+                      Eliminar
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={!!confirmDelete}
+        title={`Eliminar ${confirmDelete?.type === 'service' ? 'Servicio' : 'Horario'}`}
+        message={`¿Estás seguro de que deseas eliminar ${confirmDelete?.type === 'service' ? 'el servicio' : 'el horario'} "${confirmDelete?.name}"?`}
+        confirmText="Sí, eliminar"
+        cancelText="Cancelar"
+        variant="danger"
+        isLoading={isDeleting}
+        onConfirm={handleDeleteConfirm}
+        onCancel={() => setConfirmDelete(null)}
+      />
     </MainLayout>
   );
 }

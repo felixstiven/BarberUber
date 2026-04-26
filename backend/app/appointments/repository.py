@@ -2,9 +2,9 @@ import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload
 
 from app.appointments.models import Appointment, AppointmentService, Review, Payment, ChatMessage
 
@@ -17,11 +17,11 @@ class AppointmentRepository:
         result = await self.db.execute(
             select(Appointment)
             .options(
-                selectinload(Appointment.services),
+                joinedload(Appointment.services),
             )
             .where(Appointment.id == appointment_id)
         )
-        return result.scalar_one_or_none()
+        return result.unique().scalar_one_or_none()
 
     async def create(
         self,
@@ -87,22 +87,23 @@ class AppointmentRepository:
         limit: int = 20,
     ) -> tuple[list[Appointment], int]:
         query = select(Appointment).where(Appointment.client_id == client_id)
+        count_query = select(func.count(Appointment.id)).where(Appointment.client_id == client_id)
 
         if status:
             query = query.where(Appointment.status == status)
+            count_query = count_query.where(Appointment.status == status)
 
-        count_query = select(func.count()).select_from(query.subquery())
         total_result = await self.db.execute(count_query)
         total = total_result.scalar() or 0
 
         query = (
-            query.options(selectinload(Appointment.services))
+            query.options(joinedload(Appointment.services))
             .order_by(Appointment.scheduled_at.desc())
             .offset((page - 1) * limit)
             .limit(limit)
         )
         result = await self.db.execute(query)
-        appointments = list(result.scalars().all())
+        appointments = list(result.unique().scalars().all())
 
         return appointments, total
 
@@ -114,22 +115,23 @@ class AppointmentRepository:
         limit: int = 20,
     ) -> tuple[list[Appointment], int]:
         query = select(Appointment).where(Appointment.barber_id == barber_id)
+        count_query = select(func.count(Appointment.id)).where(Appointment.barber_id == barber_id)
 
         if status:
             query = query.where(Appointment.status == status)
+            count_query = count_query.where(Appointment.status == status)
 
-        count_query = select(func.count()).select_from(query.subquery())
         total_result = await self.db.execute(count_query)
         total = total_result.scalar() or 0
 
         query = (
-            query.options(selectinload(Appointment.services))
+            query.options(joinedload(Appointment.services))
             .order_by(Appointment.scheduled_at.desc())
             .offset((page - 1) * limit)
             .limit(limit)
         )
         result = await self.db.execute(query)
-        appointments = list(result.scalars().all())
+        appointments = list(result.unique().scalars().all())
 
         return appointments, total
 
@@ -178,8 +180,11 @@ class ReviewRepository:
             Review.barber_profile_id == barber_profile_id,
             Review.is_visible == True,
         )
+        count_query = select(func.count(Review.id)).where(
+            Review.barber_profile_id == barber_profile_id,
+            Review.is_visible == True,
+        )
 
-        count_query = select(func.count()).select_from(query.subquery())
         total_result = await self.db.execute(count_query)
         total = total_result.scalar() or 0
 
@@ -274,15 +279,8 @@ class ChatRepository:
     async def mark_as_read(
         self, appointment_id: uuid.UUID, sender_id: uuid.UUID
     ) -> None:
-        result = await self.db.execute(
+        await self.db.execute(
             select(ChatMessage)
-            .where(
-                ChatMessage.appointment_id == appointment_id,
-                ChatMessage.sender_id != sender_id,
-                ChatMessage.is_read == False,
-            )
+            .where(ChatMessage.appointment_id == appointment_id)
+            .where(ChatMessage.sender_id != sender_id)
         )
-        messages = result.scalars().all()
-        for message in messages:
-            message.is_read = True
-        await self.db.flush()

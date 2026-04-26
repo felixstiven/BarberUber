@@ -23,7 +23,8 @@ class AppointmentServiceResponse(AppointmentServiceCreate):
 class AppointmentCreate(BaseModel):
     barber_id: uuid.UUID
     barber_profile_id: uuid.UUID
-    scheduled_at: datetime
+    scheduled_at: str
+    timezone: Optional[str] = "America/Bogota"
     notes: Optional[str] = None
     services: list[AppointmentServiceCreate] = Field(default_factory=list)
 

@@ -31,7 +31,7 @@ def _get_service(db: AsyncSession = Depends(get_db)) -> BarberService:
 async def list_barbers(
     city: str | None = Query(None),
     min_rating: float | None = Query(None, ge=0, le=5),
-    is_active: bool = Query(True),
+    is_active: bool | None = Query(None),
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
     service: BarberService = Depends(_get_service),
@@ -44,30 +44,8 @@ async def list_barbers(
         limit=limit,
     )
 
-    items = []
-    for barber in barbers:
-        primary_photo = None
-        if barber.photos:
-            for photo in barber.photos:
-                if photo.is_primary:
-                    primary_photo = photo.file_key
-                    break
-            if not primary_photo:
-                primary_photo = barber.photos[0].file_key
-
-        items.append({
-            "id": barber.id,
-            "name": barber.name,
-            "description": barber.description,
-            "city": barber.city,
-            "avg_rating": barber.avg_rating,
-            "review_count": barber.review_count,
-            "is_active": barber.is_active,
-            "primary_photo": primary_photo,
-        })
-
     return {
-        "items": items,
+        "items": barbers,
         "total": total,
         "page": page,
         "limit": limit,

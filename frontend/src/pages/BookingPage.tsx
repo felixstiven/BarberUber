@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { MainLayout } from '../components/layout/MainLayout';
 import { Button } from '../components/ui/Button';
+import { ConfirmModal } from '../components/ui/ConfirmModal';
 import { useBarber, useCreateAppointment } from '../hooks/use-barber';
 import { useAuth } from '../hooks/use-auth';
 
 interface BookingState {
   service_id?: string;
   scheduled_at?: string;
+  timezone?: string;
 }
 
 export function BookingPage() {
@@ -21,9 +23,11 @@ export function BookingPage() {
   const [notes, setNotes] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showConfirm, setShowConfirm] = useState(false);
 
   const serviceId = (location.state as BookingState | null)?.service_id;
   const scheduledAt = (location.state as BookingState | null)?.scheduled_at;
+  const timezone = (location.state as BookingState | null)?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   if (!user) {
     navigate('/login', { state: { from: location } });
@@ -57,14 +61,15 @@ export function BookingPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
     setError('');
+    setIsLoading(true);
 
     try {
       await createAppointment.mutateAsync({
         barber_id: barber.user_id,
         barber_profile_id: barber.id,
         scheduled_at: scheduledAt || new Date().toISOString(),
+        timezone,
         notes,
         services: [{
           name: selectedService.name,
@@ -72,12 +77,26 @@ export function BookingPage() {
           duration_minutes: selectedService.duration_minutes,
         }],
       });
+      setShowConfirm(false);
       navigate('/appointments');
     } catch (err: any) {
       setError(err.message || 'Error al crear la cita');
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString('es-CO', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: timezone,
+    });
   };
 
   return (
@@ -88,7 +107,7 @@ export function BookingPage() {
         <div className="bg-white rounded-lg shadow p-6 mb-6">
           <h2 className="font-semibold text-gray-900">{barber.name}</h2>
           <p className="text-gray-500 text-sm">{barber.city}</p>
-          
+
           <div className="mt-4 pt-4 border-t">
             <div className="flex justify-between">
               <span className="text-gray-600">Servicio</span>
@@ -100,11 +119,15 @@ export function BookingPage() {
             </div>
             <div className="flex justify-between mt-2">
               <span className="text-gray-600">Fecha</span>
-              <span>{scheduledAt ? new Date(scheduledAt).toLocaleString() : 'Ahora'}</span>
+              <span className="font-medium">
+                {scheduledAt ? formatDate(scheduledAt) : 'Seleccionar fecha'}
+              </span>
             </div>
             <div className="flex justify-between mt-4 pt-4 border-t text-lg">
               <span className="font-semibold">Total</span>
-              <span className="font-semibold text-primary-600">${Number(selectedService.price).toFixed(2)}</span>
+              <span className="font-semibold text-primary-600">
+                ${Number(selectedService.price).toLocaleString('es-CO')}
+              </span>
             </div>
           </div>
         </div>
@@ -123,15 +146,36 @@ export function BookingPage() {
 
           {error && <p className="text-red-600 text-sm mb-4">{error}</p>}
 
-          <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? 'Reservando...' : 'Confirmar Reserva'}
+          <Button
+            type="button"
+            className="w-full"
+            onClick={() => setShowConfirm(true)}
+          >
+            Confirmar Reserva
           </Button>
 
-          <Button type="button" variant="outline" className="w-full mt-2" onClick={() => navigate(-1)}>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full mt-2"
+            onClick={() => navigate(-1)}
+          >
             Cancelar
           </Button>
         </form>
       </div>
+
+      <ConfirmModal
+        isOpen={showConfirm}
+        title="Confirmar Reserva"
+        message={`¿Estás seguro de que deseas reservar "${selectedService.name}" con ${barber.name}?`}
+        confirmText="Sí, Reservar"
+        cancelText="Volver"
+        variant="info"
+        isLoading={isLoading}
+        onConfirm={handleSubmit}
+        onCancel={() => setShowConfirm(false)}
+      />
     </MainLayout>
   );
 }

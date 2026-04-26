@@ -12,6 +12,11 @@ from app.barbers.schemas import (
     BarberPhotoCreate,
     ScheduleCreate,
     ScheduleUpdate,
+    BarberProfileResponse,
+    BarberProfileDetailResponse,
+    BarberServiceResponse,
+    BarberPhotoResponse,
+    ScheduleResponse,
 )
 from app.exceptions import ConflictException, ForbiddenException, NotFoundException
 
@@ -24,11 +29,11 @@ class BarberService:
         self,
         city: Optional[str] = None,
         min_rating: Optional[float] = None,
-        is_active: bool = True,
+        is_active: Optional[bool] = None,
         page: int = 1,
         limit: int = 20,
-    ) -> tuple[list, int]:
-        return await self.repo.list_barbers(
+    ) -> tuple[list[dict], int]:
+        barbers, total = await self.repo.list_barbers(
             city=city,
             min_rating=min_rating,
             is_active=is_active,
@@ -36,39 +41,26 @@ class BarberService:
             limit=limit,
         )
 
+        items = []
+        for barber in barbers:
+            primary_photo = None
+            if barber.photos:
+                for photo in barber.photos:
+                    if photo.is_primary:
+                        primary_photo = photo.file_key
+                        break
+                if not primary_photo:
+                    primary_photo = barber.photos[0].file_key
+
+            items.append(BarberProfileResponse.model_validate(barber).model_dump())
+
+        return items, total
+
     async def get_barber(self, barber_id: uuid.UUID) -> Optional[dict]:
         barber = await self.repo.get_by_id(barber_id)
         if not barber:
             return None
-        
-        primary_photo = None
-        for photo in barber.photos:
-            if photo.is_primary:
-                primary_photo = photo.file_key
-                break
-        if not primary_photo and barber.photos:
-            primary_photo = barber.photos[0].file_key
-
-        return {
-            "id": barber.id,
-            "user_id": barber.user_id,
-            "name": barber.name,
-            "description": barber.description,
-            "address": barber.address,
-            "city": barber.city,
-            "lat": barber.lat,
-            "lng": barber.lng,
-            "avg_rating": barber.avg_rating,
-            "review_count": barber.review_count,
-            "is_active": barber.is_active,
-            "has_visibility_penalty": barber.has_visibility_penalty,
-            "created_at": barber.created_at,
-            "updated_at": barber.updated_at,
-            "services": barber.services,
-            "photos": barber.photos,
-            "schedules": barber.schedules,
-            "primary_photo": primary_photo,
-        }
+        return BarberProfileDetailResponse.model_validate(barber).model_dump()
 
     async def get_barber_profile(self, user_id: uuid.UUID) -> Optional[dict]:
         barber = await self.repo.get_by_user_id(user_id)
@@ -95,22 +87,7 @@ class BarberService:
             lng=data.lng,
         )
 
-        return {
-            "id": barber.id,
-            "user_id": barber.user_id,
-            "name": barber.name,
-            "description": barber.description,
-            "address": barber.address,
-            "city": barber.city,
-            "lat": barber.lat,
-            "lng": barber.lng,
-            "avg_rating": barber.avg_rating,
-            "review_count": barber.review_count,
-            "is_active": barber.is_active,
-            "has_visibility_penalty": barber.has_visibility_penalty,
-            "created_at": barber.created_at,
-            "updated_at": barber.updated_at,
-        }
+        return BarberProfileResponse.model_validate(barber).model_dump()
 
     async def update_profile(
         self,
@@ -121,29 +98,14 @@ class BarberService:
         barber = await self.repo.get_by_id(barber_id)
         if not barber:
             raise NotFoundException("Barbero no encontrado")
-        
+
         if barber.user_id != user_id:
             raise ForbiddenException("No puedes editar este perfil")
 
         update_data = data.model_dump(exclude_unset=True)
         barber = await self.repo.update_profile(barber, **update_data)
 
-        return {
-            "id": barber.id,
-            "user_id": barber.user_id,
-            "name": barber.name,
-            "description": barber.description,
-            "address": barber.address,
-            "city": barber.city,
-            "lat": barber.lat,
-            "lng": barber.lng,
-            "avg_rating": barber.avg_rating,
-            "review_count": barber.review_count,
-            "is_active": barber.is_active,
-            "has_visibility_penalty": barber.has_visibility_penalty,
-            "created_at": barber.created_at,
-            "updated_at": barber.updated_at,
-        }
+        return BarberProfileResponse.model_validate(barber).model_dump()
 
     async def add_service(
         self,
@@ -154,7 +116,7 @@ class BarberService:
         barber = await self.repo.get_by_id(barber_id)
         if not barber:
             raise NotFoundException("Barbero no encontrado")
-        
+
         if barber.user_id != user_id:
             raise ForbiddenException("No puedes agregar servicios a este perfil")
 
@@ -165,15 +127,7 @@ class BarberService:
             duration_minutes=data.duration_minutes,
         )
 
-        return {
-            "id": service.id,
-            "barber_id": service.barber_id,
-            "name": service.name,
-            "price": service.price,
-            "duration_minutes": service.duration_minutes,
-            "is_active": service.is_active,
-            "created_at": service.created_at,
-        }
+        return BarberServiceResponse.model_validate(service).model_dump()
 
     async def delete_service(
         self,
@@ -184,7 +138,7 @@ class BarberService:
         barber = await self.repo.get_by_id(barber_id)
         if not barber:
             raise NotFoundException("Barbero no encontrado")
-        
+
         if barber.user_id != user_id:
             raise ForbiddenException("No puedes eliminar servicios de este perfil")
 
@@ -203,7 +157,7 @@ class BarberService:
         barber = await self.repo.get_by_id(barber_id)
         if not barber:
             raise NotFoundException("Barbero no encontrado")
-        
+
         if barber.user_id != user_id:
             raise ForbiddenException("No puedes agregar fotos a este perfil")
 
@@ -213,13 +167,7 @@ class BarberService:
             is_primary=data.is_primary,
         )
 
-        return {
-            "id": photo.id,
-            "barber_id": photo.barber_id,
-            "file_key": photo.file_key,
-            "is_primary": photo.is_primary,
-            "created_at": photo.created_at,
-        }
+        return BarberPhotoResponse.model_validate(photo).model_dump()
 
     async def delete_photo(
         self,
@@ -230,7 +178,7 @@ class BarberService:
         barber = await self.repo.get_by_id(barber_id)
         if not barber:
             raise NotFoundException("Barbero no encontrado")
-        
+
         if barber.user_id != user_id:
             raise ForbiddenException("No puedes eliminar fotos de este perfil")
 
@@ -243,9 +191,14 @@ class BarberService:
         barber = await self.repo.get_by_id(barber_id)
         if not barber:
             raise NotFoundException("Barbero no encontrado")
-        
+
         if barber.user_id != user_id:
             raise ForbiddenException("No puedes agregar horarios a este perfil")
+
+        if barber.schedules:
+            for existing in barber.schedules:
+                if existing.day_of_week == data.day_of_week:
+                    raise ConflictException(f"Ya tienes un horario para {['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'][data.day_of_week]}")
 
         schedule = await self.repo.add_schedule(
             barber_id=barber_id,
@@ -255,14 +208,7 @@ class BarberService:
             is_available=data.is_available,
         )
 
-        return {
-            "id": schedule.id,
-            "barber_id": schedule.barber_id,
-            "day_of_week": schedule.day_of_week,
-            "start_time": schedule.start_time,
-            "end_time": schedule.end_time,
-            "is_available": schedule.is_available,
-        }
+        return ScheduleResponse.model_validate(schedule).model_dump()
 
     async def update_schedule(
         self,
@@ -274,7 +220,7 @@ class BarberService:
         barber = await self.repo.get_by_id(barber_id)
         if not barber:
             raise NotFoundException("Barbero no encontrado")
-        
+
         if barber.user_id != user_id:
             raise ForbiddenException("No puedes modificar horarios de este perfil")
 
@@ -285,14 +231,7 @@ class BarberService:
         update_data = data.model_dump(exclude_unset=True)
         schedule = await self.repo.update_schedule(schedule, **update_data)
 
-        return {
-            "id": schedule.id,
-            "barber_id": schedule.barber_id,
-            "day_of_week": schedule.day_of_week,
-            "start_time": schedule.start_time,
-            "end_time": schedule.end_time,
-            "is_available": schedule.is_available,
-        }
+        return ScheduleResponse.model_validate(schedule).model_dump()
 
     async def delete_schedule(
         self,
@@ -303,7 +242,7 @@ class BarberService:
         barber = await self.repo.get_by_id(barber_id)
         if not barber:
             raise NotFoundException("Barbero no encontrado")
-        
+
         if barber.user_id != user_id:
             raise ForbiddenException("No puedes eliminar horarios de este perfil")
 
@@ -312,3 +251,52 @@ class BarberService:
             raise NotFoundException("Horario no encontrado")
 
         await self.repo.delete_schedule(schedule)
+
+    async def add_blocked_slot(
+        self,
+        barber_id: uuid.UUID,
+        user_id: uuid.UUID,
+        start_datetime,
+        end_datetime,
+        reason: Optional[str] = None,
+    ) -> dict:
+        barber = await self.repo.get_by_id(barber_id)
+        if not barber:
+            raise NotFoundException("Barbero no encontrado")
+
+        if barber.user_id != user_id:
+            raise ForbiddenException("No puedes bloquear horarios de este perfil")
+
+        slot = await self.repo.add_blocked_slot(
+            barber_id=barber_id,
+            start_datetime=start_datetime,
+            end_datetime=end_datetime,
+            reason=reason,
+        )
+
+        return {
+            "id": slot.id,
+            "barber_id": slot.barber_id,
+            "start_datetime": slot.start_datetime,
+            "end_datetime": slot.end_datetime,
+            "reason": slot.reason,
+        }
+
+    async def delete_blocked_slot(
+        self,
+        slot_id: uuid.UUID,
+        barber_id: uuid.UUID,
+        user_id: uuid.UUID,
+    ) -> None:
+        barber = await self.repo.get_by_id(barber_id)
+        if not barber:
+            raise NotFoundException("Barbero no encontrado")
+
+        if barber.user_id != user_id:
+            raise ForbiddenException("No puedes desbloquear horarios de este perfil")
+
+        slot = await self.repo.get_blocked_slot(slot_id)
+        if not slot or slot.barber_id != barber_id:
+            raise NotFoundException("Bloqueo no encontrado")
+
+        await self.repo.delete_blocked_slot(slot)

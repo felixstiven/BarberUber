@@ -97,7 +97,7 @@ export const barberListSchema = z.object({
     avg_rating: z.number().nullable(),
     review_count: z.number(),
     is_active: z.boolean(),
-    primary_photo: z.string().nullable(),
+    primary_photo: z.string().optional(),
   })),
   total: z.number(),
   page: z.number(),

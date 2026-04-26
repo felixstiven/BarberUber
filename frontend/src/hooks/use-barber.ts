@@ -191,6 +191,23 @@ export function useAddSchedule() {
   });
 }
 
+export function useDeleteSchedule() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (scheduleId: string) => {
+      const profile = queryClient.getQueryData<BarberProfile>(BARBER_KEYS.myProfile);
+      if (!profile) throw new Error('No profile found');
+      return apiClient(`/barbers/${profile.id}/schedule/${scheduleId}`, {
+        method: 'DELETE',
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: BARBER_KEYS.myProfile });
+    },
+  });
+}
+
 export function useCreateAppointment() {
   const queryClient = useQueryClient();
 

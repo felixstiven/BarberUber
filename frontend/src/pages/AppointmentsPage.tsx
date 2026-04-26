@@ -22,6 +22,16 @@ export function AppointmentsPage() {
   const completeMutation = useCompleteAppointment();
   const cancelMutation = useCancelAppointment();
   const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'accepted' | 'completed'>('all');
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  const formatDateTime = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return date.toLocaleString('es-CO', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: timezone,
+    });
+  };
 
   if (!user) {
     navigate('/login');
@@ -135,7 +145,7 @@ export function AppointmentsPage() {
                       Barbero
                     </h3>
                     <p className="text-sm text-gray-500">
-                      {new Date(appointment.scheduled_at).toLocaleString()}
+                      {formatDateTime(appointment.scheduled_at)}
                     </p>
                   </div>
                   <span className={`px-3 py-1 rounded-full text-xs font-medium ${statusColors[appointment.status]}`}>

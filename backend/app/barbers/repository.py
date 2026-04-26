@@ -1,9 +1,9 @@
 import uuid
 from typing import Optional
 
-from sqlalchemy import select, func, or_
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload
 
 from app.barbers.models import (
     BarberProfile,
@@ -22,13 +22,14 @@ class BarberRepository:
         result = await self.db.execute(
             select(BarberProfile)
             .options(
-                selectinload(BarberProfile.services),
-                selectinload(BarberProfile.photos),
-                selectinload(BarberProfile.schedules),
+                joinedload(BarberProfile.services),
+                joinedload(BarberProfile.photos),
+                joinedload(BarberProfile.schedules),
+                joinedload(BarberProfile.blocked_slots),
             )
             .where(BarberProfile.id == barber_id)
         )
-        return result.scalar_one_or_none()
+        return result.unique().scalar_one_or_none()
 
     async def get_by_user_id(self, user_id: uuid.UUID) -> Optional[BarberProfile]:
         result = await self.db.execute(
@@ -44,22 +45,31 @@ class BarberRepository:
         page: int = 1,
         limit: int = 20,
     ) -> tuple[list[BarberProfile], int]:
-        query = select(BarberProfile)
+        base_query = select(BarberProfile)
+        count_query = select(func.count(BarberProfile.id))
 
         if city:
-            query = query.where(func.lower(BarberProfile.city) == city.lower())
+            base_query = base_query.where(func.lower(BarberProfile.city) == city.lower())
+            count_query = count_query.where(func.lower(BarberProfile.city) == city.lower())
         if min_rating is not None:
-            query = query.where(BarberProfile.avg_rating >= min_rating)
+            base_query = base_query.where(BarberProfile.avg_rating >= min_rating)
+            count_query = count_query.where(BarberProfile.avg_rating >= min_rating)
         if is_active is not None:
-            query = query.where(BarberProfile.is_active == is_active)
+            base_query = base_query.where(BarberProfile.is_active == is_active)
+            count_query = count_query.where(BarberProfile.is_active == is_active)
 
-        count_query = select(func.count()).select_from(query.subquery())
         total_result = await self.db.execute(count_query)
         total = total_result.scalar() or 0
 
-        query = query.offset((page - 1) * limit).limit(limit)
+        query = (
+            base_query
+            .options(joinedload(BarberProfile.photos))
+            .order_by(BarberProfile.created_at.desc())
+            .offset((page - 1) * limit)
+            .limit(limit)
+        )
         result = await self.db.execute(query)
-        barbers = list(result.scalars().all())
+        barbers = list(result.unique().scalars().all())
 
         return barbers, total
 
@@ -219,3 +229,13 @@ class BarberRepository:
         await self.db.flush()
         await self.db.refresh(slot)
         return slot
+
+    async def get_blocked_slot(self, slot_id: uuid.UUID) -> Optional[BlockedSlot]:
+        result = await self.db.execute(
+            select(BlockedSlot).where(BlockedSlot.id == slot_id)
+        )
+        return result.scalar_one_or_none()
+
+    async def delete_blocked_slot(self, slot: BlockedSlot) -> None:
+        await self.db.delete(slot)
+        await self.db.flush()

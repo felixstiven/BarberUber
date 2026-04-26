@@ -38,14 +38,21 @@ export function BarberPublicPage() {
   const services = barber.services || [];
   const primaryPhoto = barber.photos?.find(p => p.is_primary)?.file_key || barber.photos?.[0]?.file_key;
 
-  const handleBook = () => {
+const handleBook = () => {
     if (!selectedServiceId || !scheduledDate || !scheduledTime) {
       alert('Selecciona un servicio y fecha/hora');
       return;
     }
-    const scheduledAt = `${scheduledDate}T${scheduledTime}:00`;
+    const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const localDate = new Date(`${scheduledDate}T${scheduledTime}:00`);
+    const offset = -localDate.getTimezoneOffset();
+    const sign = offset >= 0 ? '+' : '-';
+    const hours = String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0');
+    const minutes = String(Math.abs(offset) % 60).padStart(2, '0');
+    const timezoneOffset = `${sign}${hours}:${minutes}`;
+    const scheduledAt = `${scheduledDate}T${scheduledTime}:00${timezoneOffset}`;
     navigate(`/book/${barber.id}`, {
-      state: { service_id: selectedServiceId, scheduled_at: scheduledAt },
+      state: { service_id: selectedServiceId, scheduled_at: scheduledAt, timezone: userTimezone },
     });
   };
 
