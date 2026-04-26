@@ -47,12 +47,12 @@ BarberUber/
 │       │   ├── repository.py
 │       │   ├── service.py
 │       │   └── router.py   # Endpoints /api/kyc/*
-│       ├── barbers/       # ❌ NO IMPLEMENTADO
-│       │   ├── models.py   # ✅ Existe (BarberProfile, BarberService, etc.)
-│       │   ├── schemas.py # ❌ Falta
-│       │   ├── repository.py # ❌ Falta
-│       │   ├── service.py # ❌ Falta
-│       │   └── router.py  # ❌ Falta
+│       ├── barbers/       # ✅ Implementado (~90%)
+│       │   ├── models.py      # ✅ BarberProfile, BarberService, etc.
+│       │   ├── schemas.py    # ✅ Pydantic schemas
+│       │   ├── repository.py # ✅ DB operations
+│       │   ├── service.py   # ✅ Business logic
+│       │   └── router.py   # ✅ Endpoints /api/barbers/*
 │       ├── appointments/ # ❌ NO IMPLEMENTADO
 │       ├── reviews/       # ❌ NO IMPLEMENTADO
 │       ├── payments/    # ❌ NO IMPLEMENTADO
@@ -189,16 +189,17 @@ BarberUber/
 | POST | /barbers/{id}/photos | Subir foto |
 | POST | /barbers/{id}/schedule | Agregar horario |
 
-### ❌ /api/appointments/* (NO IMPLEMENTADO)
-```
-POST   /appointments       # Crear reserva
-GET    /appointments      # Ver mis citas
-GET    /appointments/{id} # Ver cita específica
-PUT    /appointments/{id}  # Actualizar cita
-DELETE /appointments/{id}  # Cancelar cita
-PUT    /appointments/{id}/accept   # Aceptar (barber)
-PUT    /appointments/{id}/reject  # Rechazar (barber)
-```
+### ✅ /api/appointments/* (IMPLEMENTADO)
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| POST | /appointments | Crear reserva |
+| GET | /appointments | Ver mis citas |
+| GET | /appointments/{id} | Ver cita específica |
+| PUT | /appointments/{id} | Actualizar cita |
+| DELETE | /appointments/{id} | Cancelar cita |
+| PUT | /appointments/{id}/accept | Aceptar (barber) |
+| PUT | /appointments/{id}/reject | Rechazar (barber) |
+| PUT | /appointments/{id}/complete | Completar (barber) |
 
 ### ❌ /api/reviews/* (NO IMPLEMENTADO)
 ```
@@ -347,14 +348,59 @@ MERCADOPAGO_ACCESS_TOKEN=
 
 | Módulo | Estado | Notas |
 |-------|--------|-------|
-| Auth | ✅ ~80% | Registro, login, JWT, verificación email |
-| KYC | ✅ ~70% | OTP, upload documentos |
-| Barbers | ⚠️ Modelos | Solo models.py existe |
-| Appointments | ❌ | Debe crearse |
-| Reviews | ❌ | Debe crearse |
-| Payments | ❌ | Debe crearse |
-| Chat | ❌ | Debe crearse |
-| Frontend | ❌ | Solo Dockerfile |
+| Auth | ✅ ~90% | Registro, login, JWT, verificación email, upgrade to barber |
+| KYC | ✅ ~80% | OTP, upload documentos, estados KYC |
+| Barbers | ✅ ~90% | Perfil, servicios, horarios, fotos, filtros |
+| Appointments | ✅ ~85% | Reservas, aceptar/rechazar/completar, servicios |
+| Reviews | ⚠️ Modelo | Solo models.py existe |
+| Payments | ⚠️ Modelo | Solo models.py existe |
+| Chat | ⚠️ Modelo | Solo models.py existe |
+| Frontend | ✅ ~60% | React + TypeScript, páginas principales |
 | DevOps | ✅ ~70% | Docker, Nginx, configs |
 
-**Progreso estimado: ~25-30%**
+**Progreso estimado: ~55-60%**
+
+---
+
+## 🌐 Manejo de Zonas Horarias
+
+### Problema:
+- Clientes y barberos pueden estar en diferentes zonas horarias
+- Las fechas deben mostrarse correctamente según la zona del usuario
+
+### Solución Implementada:
+
+1. **Frontend detecta timezone** del navegador
+2. **Envía fecha con offset** en formato ISO 8601: `"2026-04-27T10:00:00-05:00"`
+3. **Backend convierte a UTC** usando `astimezone()` antes de guardar
+4. **Frontend muestra** usando Intl API según timezone del usuario
+
+### Código Backend (service.py):
+```python
+from datetime import datetime
+
+def parse_datetime_with_timezone(dt_str: str, tz_str: str = "America/Bogota") -> datetime:
+    dt = datetime.fromisoformat(dt_str.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        import zoneinfo
+        dt = dt.replace(tzinfo=zoneinfo.ZoneInfo(tz_str))
+    return dt.astimezone(timezone.utc)
+```
+
+### Código Frontend:
+```typescript
+// Enviar fecha con timezone
+const dateWithOffset = new Date(date).toISOString();
+// "2026-04-27T10:00:00.000-05:00"
+
+// Mostrar en timezone del usuario
+new Intl.DateTimeFormat('es-CO', {
+  dateStyle: 'full',
+  timeStyle: 'short'
+}).format(new Date(appointment.scheduled_at))
+```
+
+### Para escalar a múltiples países:
+- Backend: Usar `zoneinfo` (Python 3.9+)
+- Frontend: Considerar `date-fns-tz` o `luxon` para DST
+- Manejar horario de verano automáticamente

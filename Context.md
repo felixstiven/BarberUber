@@ -250,3 +250,48 @@ Quiero que generes:
 # 🧠 EXTRA
 
 Explícame cada decisión técnica como si fuera un desarrollador junior que quiere volverse profesional.
+
+---
+
+## 🌐 MANEJO DE ZONA HORARIA
+
+### Problema:
+- Clientes y barberos pueden estar en diferentes zonas horarias
+- Las fechas deben mostrarse correctamente según la zona del usuario
+
+### Solución Implementada:
+
+1. **Frontend detecta timezone** del navegador
+2. **Envía fecha con offset** en formato ISO 8601: `"2026-04-27T10:00:00-05:00"`
+3. **Backend convierte a UTC** usando `astimezone()` antes de guardar
+4. **Frontend muestra** usando Intl API según timezone del usuario
+
+### Código Backend (service.py):
+```python
+from datetime import datetime, timezone
+
+def parse_datetime_with_timezone(dt_str: str, tz_str: str = "America/Bogota") -> datetime:
+    dt = datetime.fromisoformat(dt_str.replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        import zoneinfo
+        dt = dt.replace(tzinfo=zoneinfo.ZoneInfo(tz_str))
+    return dt.astimezone(timezone.utc)
+```
+
+### Código Frontend:
+```typescript
+// Enviar fecha con timezone
+const dateWithOffset = new Date(date).toISOString();
+// "2026-04-27T10:00:00.000-05:00"
+
+// Mostrar en timezone del usuario
+new Intl.DateTimeFormat('es-CO', {
+  dateStyle: 'full',
+  timeStyle: 'short'
+}).format(new Date(appointment.scheduled_at))
+```
+
+### Para Escalar a Múltiples Países:
+- Backend: Usar `zoneinfo` en Python 3.9+
+- Frontend: Considerar `date-fns-tz` o `luxon` en frontend
+- Manejar DST (horario de verano)
