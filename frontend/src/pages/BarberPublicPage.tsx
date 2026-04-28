@@ -1,148 +1,157 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { MainLayout } from '../components/layout/MainLayout';
+import { ChevronLeft, MapPin, ShieldCheck, Share2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { RatingStars } from '../components/ui/RatingStars';
 import { Button } from '../components/ui/Button';
-import { useBarber } from '../hooks/use-barber';
+import { ServiceChip } from '../components/booking/BookingComponents';
+
+// Mock function
+const fetchBarberDetail = async (id: string) => {
+  return {
+    id,
+    name: 'Carlos Barbero',
+    photo: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=80',
+    rating: 4.5,
+    reviewCount: 128,
+    distance: '1.5 km',
+    isKycVerified: true,
+    services: [
+      { id: 's1', name: 'Corte clásico', price: 45000, duration: 45 },
+      { id: 's2', name: 'Barba', price: 25000, duration: 30 },
+      { id: 's3', name: 'Completo', price: 70000, duration: 75 },
+    ],
+    schedules: [
+      { day: 'Lun-Vie', hours: '9:00 AM - 7:00 PM' },
+      { day: 'Sab', hours: '9:00 AM - 5:00 PM' },
+      { day: 'Dom', hours: 'Cerrado' },
+    ]
+  };
+};
 
 export function BarberPublicPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { data: barber, isLoading, error } = useBarber(id || '');
-  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
-  const [scheduledDate, setScheduledDate] = useState('');
-  const [scheduledTime, setScheduledTime] = useState('');
+  const [selectedServices, setSelectedServices] = useState<string[]>([]);
 
-  if (isLoading) {
+  const { data: barber, isLoading } = useQuery({
+    queryKey: ['barber', id],
+    queryFn: () => fetchBarberDetail(id || ''),
+  });
+
+  if (isLoading || !barber) {
     return (
-      <MainLayout>
-        <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-        </div>
-      </MainLayout>
+      <div className="min-h-screen bg-background-primary flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gold"></div>
+      </div>
     );
   }
 
-  if (error || !barber) {
-    return (
-      <MainLayout>
-        <div className="text-center py-12">
-          <p className="text-red-600">Barbero no encontrado</p>
-          <Button variant="outline" className="mt-4" onClick={() => navigate('/')}>
-            Volver
-          </Button>
-        </div>
-      </MainLayout>
+  const toggleService = (serviceId: string) => {
+    setSelectedServices(prev =>
+      prev.includes(serviceId)
+        ? prev.filter(s => s !== serviceId)
+        : [...prev, serviceId]
     );
-  }
+  };
 
-  const services = barber.services || [];
-  const primaryPhoto = barber.photos?.find(p => p.is_primary)?.file_key || barber.photos?.[0]?.file_key;
-
-const handleBook = () => {
-    if (!selectedServiceId || !scheduledDate || !scheduledTime) {
-      alert('Selecciona un servicio y fecha/hora');
-      return;
-    }
-    const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const localDate = new Date(`${scheduledDate}T${scheduledTime}:00`);
-    const offset = -localDate.getTimezoneOffset();
-    const sign = offset >= 0 ? '+' : '-';
-    const hours = String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0');
-    const minutes = String(Math.abs(offset) % 60).padStart(2, '0');
-    const timezoneOffset = `${sign}${hours}:${minutes}`;
-    const scheduledAt = `${scheduledDate}T${scheduledTime}:00${timezoneOffset}`;
-    navigate(`/book/${barber.id}`, {
-      state: { service_id: selectedServiceId, scheduled_at: scheduledAt, timezone: userTimezone },
-    });
+  const handleBook = () => {
+    // Navigate to booking flow passing selected services (could use context/state management in a real app)
+    navigate(`/booking/${id}`);
   };
 
   return (
-    <MainLayout>
-      <div className="max-w-3xl mx-auto px-4 py-8">
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <div className="h-64 bg-gray-200">
-            {primaryPhoto ? (
-              <img src={primaryPhoto} alt={barber.name} className="w-full h-full object-cover" />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center text-gray-400">
-                <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/>
-                </svg>
-              </div>
-            )}
+    <div className="min-h-screen bg-background-primary pb-32">
+      {/* Header actions over image */}
+      <div className="absolute top-0 left-0 right-0 z-10 flex justify-between items-center p-4">
+        <button
+          onClick={() => navigate(-1)}
+          className="w-10 h-10 bg-black/40 backdrop-blur-md flex items-center justify-center rounded-full text-white hover:bg-black/60 transition"
+        >
+          <ChevronLeft className="w-6 h-6" />
+        </button>
+        <button className="w-10 h-10 bg-black/40 backdrop-blur-md flex items-center justify-center rounded-full text-white hover:bg-black/60 transition">
+          <Share2 className="w-5 h-5" />
+        </button>
+      </div>
+
+      {/* Big Cover Image */}
+      <div className="h-72 md:h-96 w-full relative">
+        <div className="absolute inset-0 bg-gradient-to-t from-background-primary via-background-primary/20 to-transparent z-0"></div>
+        <img
+          src={barber.photo}
+          alt={barber.name}
+          className="w-full h-full object-cover"
+        />
+      </div>
+
+      <div className="px-4 max-w-3xl mx-auto relative -mt-8 z-10">
+        {/* Info Header */}
+        <div className="mb-6">
+          <div className="flex justify-between items-end mb-2">
+            <h1 className="text-3xl font-bold text-white">{barber.name}</h1>
           </div>
-          <div className="p-6">
-            <h1 className="text-2xl font-bold text-gray-900">{barber.name}</h1>
-            <p className="text-gray-500">{barber.city || 'Ciudad no especificada'}</p>
-            <div className="flex items-center mt-2">
-              <span className="text-yellow-500 text-lg">★</span>
-              <span className="ml-1 font-medium">{barber.avg_rating?.toFixed(1) || '0.0'}</span>
-              <span className="ml-2 text-gray-400">({barber.review_count} reseñas)</span>
+
+          <div className="flex flex-col gap-2 mb-4">
+            <RatingStars rating={barber.rating} reviewCount={barber.reviewCount} size="lg" />
+
+            <div className="flex items-center gap-3">
+              {barber.isKycVerified && (
+                <span className="inline-flex items-center gap-1 bg-emerald-500/20 text-emerald-400 px-2 py-1 rounded text-xs font-medium border border-emerald-500/30">
+                  <ShieldCheck className="w-3.5 h-3.5" /> Verificado
+                </span>
+              )}
+              <span className="flex items-center text-sm text-gray-300">
+                <MapPin className="w-4 h-4 mr-1 text-gray-400" />
+                {barber.distance}
+              </span>
             </div>
-            {barber.description && (
-              <p className="mt-4 text-gray-600">{barber.description}</p>
-            )}
-            {barber.address && (
-              <p className="mt-2 text-sm text-gray-500">{barber.address}</p>
-            )}
           </div>
         </div>
 
-        {services.length > 0 && (
-          <div className="mt-6 bg-white rounded-lg shadow p-6">
-            <h2 className="text-xl font-semibold mb-4">Servicios</h2>
-            <div className="space-y-3">
-              {services.map((service) => (
-                <div
-                  key={service.id}
-                  onClick={() => setSelectedServiceId(service.id)}
-                  className={`p-4 border rounded-lg cursor-pointer ${
-                    selectedServiceId === service.id
-                      ? 'border-primary-500 bg-primary-50'
-                      : 'border-gray-200'
-                  }`}
-                >
-                  <div className="flex justify-between">
-                    <div>
-                      <p className="font-medium">{service.name}</p>
-                      <p className="text-sm text-gray-500">{service.duration_minutes} min</p>
-                    </div>
-                    <p className="font-semibold text-primary-600">${Number(service.price).toLocaleString()}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+        {/* Services Section */}
+        <div className="mb-8">
+          <h3 className="text-lg font-semibold text-white mb-4">Servicios</h3>
+          <div className="space-y-3">
+            {barber.services.map(service => (
+              <ServiceChip
+                key={service.id}
+                name={service.name}
+                price={service.price}
+                duration={service.duration}
+                isSelected={selectedServices.includes(service.id)}
+                onSelect={() => toggleService(service.id)}
+              />
+            ))}
           </div>
-        )}
+        </div>
 
-        <div className="mt-6 bg-white rounded-lg shadow p-6">
-          <h2 className="text-xl font-semibold mb-4">Reservar Cita</h2>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium mb-1">Fecha</label>
-              <input
-                type="date"
-                value={scheduledDate}
-                onChange={(e) => setScheduledDate(e.target.value)}
-                className="w-full px-3 py-2 border rounded-lg"
-                min={new Date().toISOString().split('T')[0]}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-1">Hora</label>
-              <input
-                type="time"
-                value={scheduledTime}
-                onChange={(e) => setScheduledTime(e.target.value)}
-                className="w-full px-3 py-2 border rounded-lg"
-              />
-            </div>
+        {/* Schedule Section */}
+        <div className="mb-8 bg-background-card rounded-2xl p-5 border border-border">
+          <h3 className="text-lg font-semibold text-white mb-4">Horarios</h3>
+          <div className="space-y-3">
+            {barber.schedules.map((schedule, i) => (
+              <div key={i} className="flex justify-between items-center text-sm">
+                <span className="text-gray-400">{schedule.day}</span>
+                <span className="text-white font-medium">{schedule.hours}</span>
+              </div>
+            ))}
           </div>
-          <Button className="w-full mt-4" onClick={handleBook}>
-            Reservar
+        </div>
+      </div>
+
+      {/* Floating Book Button */}
+      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-background-primary via-background-primary/90 to-transparent pt-12 z-40">
+        <div className="max-w-3xl mx-auto">
+          <Button
+            fullWidth
+            size="lg"
+            onClick={handleBook}
+          >
+            Reservar Cita
           </Button>
         </div>
       </div>
-    </MainLayout>
+    </div>
   );
 }

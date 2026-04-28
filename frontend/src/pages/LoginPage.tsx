@@ -4,8 +4,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginSchema, type LoginInput } from '../schemas/auth';
 import { useLogin, useAuth } from '../hooks/use-auth';
-import { Button } from '../components/ui/Button';
-import { Input } from '../components/ui/Input';
 
 export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
@@ -38,46 +36,70 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
+    <div className="min-h-screen bg-background-primary px-4 py-8">
+      <div className="max-w-md mx-auto space-y-6">
+        {/* Logo */}
         <div className="text-center">
-          <h2 className="text-3xl font-bold text-gray-900">Iniciar Sesión</h2>
-          <p className="mt-2 text-sm text-gray-600">
+          <h1 className="text-2xl font-bold text-gold">BarberUber</h1>
+        </div>
+
+        {/* Form */}
+        <div className="bg-background-card rounded-2xl p-6 border border-border">
+          <h2 className="text-xl font-bold text-white text-center">Iniciar Sesión</h2>
+          <p className="text-gray-400 text-sm text-center mt-2">
             ¿No tienes cuenta?{' '}
-            <Link to="/register" className="font-medium text-primary-600 hover:text-primary-500">
+            <Link to="/register" className="text-gold hover:underline">
               Regístrate
             </Link>
           </p>
-        </div>
 
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit(onSubmit)}>
           {error && (
-            <div className="rounded-md bg-red-50 p-4">
-              <p className="text-sm text-red-600">{error}</p>
+            <div className="mt-4 p-3 bg-red-500/20 rounded-xl">
+              <p className="text-red-400 text-sm">{error}</p>
             </div>
           )}
 
-          <div className="space-y-4">
-            <Input
-              label="Email"
-              type="email"
-              placeholder="tu@email.com"
-              error={errors.email?.message}
-              {...register('email')}
-            />
-            <Input
-              label="Contraseña"
-              type="password"
-              placeholder="••••••••"
-              error={errors.password?.message}
-              {...register('password')}
-            />
-          </div>
+          <form className="mt-6 space-y-4" onSubmit={handleSubmit(onSubmit)}>
+            <div>
+              <label className="block text-gray-400 text-sm mb-2">Email</label>
+              <input
+                type="email"
+                placeholder="tu@email.com"
+                {...register('email')}
+                className="w-full bg-background-primary border border-border rounded-xl px-4 py-3 text-white placeholder-gray-500"
+              />
+              {errors.email && (
+                <p className="text-red-400 text-xs mt-1">{errors.email.message}</p>
+              )}
+            </div>
 
-          <Button type="submit" className="w-full" isLoading={login.isPending}>
-            Iniciar Sesión
-          </Button>
-        </form>
+            <div>
+              <label className="block text-gray-400 text-sm mb-2">Contraseña</label>
+              <input
+                type="password"
+                placeholder="••••••••"
+                {...register('password')}
+                className="w-full bg-background-primary border border-border rounded-xl px-4 py-3 text-white placeholder-gray-500"
+              />
+              {errors.password && (
+                <p className="text-red-400 text-xs mt-1">{errors.password.message}</p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={login.isPending}
+              className="w-full bg-gold hover:bg-gold-dark disabled:bg-gray-600 text-black font-semibold py-4 rounded-2xl transition-colors"
+            >
+              {login.isPending ? 'Ingresando...' : 'Iniciar Sesión'}
+            </button>
+          </form>
+        </div>
+
+        {/* Back to Home */}
+        <Link to="/" className="block text-center text-gray-400 hover:text-gold">
+          ← Volver al inicio
+        </Link>
       </div>
     </div>
   );

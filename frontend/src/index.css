@@ -2,8 +2,32 @@
 @tailwind components;
 @tailwind utilities;
 
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
 @layer base {
   body {
-    @apply antialiased text-gray-900 bg-gray-50;
+    @apply antialiased text-white bg-background-primary font-sans;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-gold hover:bg-gold-dark text-black font-semibold px-6 py-3 rounded-2xl transition-colors;
+  }
+  
+  .btn-secondary {
+    @apply bg-background-card border border-border hover:bg-background-hover text-white font-medium px-6 py-3 rounded-2xl transition-colors;
+  }
+  
+  .card {
+    @apply bg-background-card rounded-2xl p-4 border border-border;
+  }
+  
+  .input {
+    @apply bg-background-card border border-border rounded-xl px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:border-gold;
+  }
+  
+  .status-badge {
+    @apply px-3 py-1 rounded-full text-xs font-medium;
   }
 }

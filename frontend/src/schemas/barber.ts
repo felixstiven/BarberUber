@@ -40,6 +40,7 @@ export const barberProfileSchema = z.object({
   review_count: z.number(),
   is_active: z.boolean(),
   has_visibility_penalty: z.boolean(),
+  kyc_status: z.enum(['none', 'pending', 'approved', 'rejected']).optional(),
   created_at: z.string(),
   updated_at: z.string(),
   services: z.array(barberServiceSchema).optional(),
@@ -86,6 +87,7 @@ export interface BarberListItem {
   review_count: number;
   is_active: boolean;
   primary_photo: string | null;
+  kyc_status?: 'none' | 'pending' | 'approved' | 'rejected';
 }
 
 export const barberListSchema = z.object({
@@ -98,6 +100,7 @@ export const barberListSchema = z.object({
     review_count: z.number(),
     is_active: z.boolean(),
     primary_photo: z.string().optional(),
+    kyc_status: z.enum(['none', 'pending', 'approved', 'rejected']).optional(),
   })),
   total: z.number(),
   page: z.number(),

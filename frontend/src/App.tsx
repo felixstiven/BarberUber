@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './lib/query-client';
 import { HomePage } from './pages/HomePage';
@@ -11,24 +11,56 @@ import { BookingPage } from './pages/BookingPage';
 import { AppointmentsPage } from './pages/AppointmentsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { AuthProvider } from './context/AuthContext';
+import { useAuth } from './hooks/use-auth';
+import { BarberListPage } from './pages/BarberListPage';
+
+function LoadingScreen() {
+  return (
+    <div className="min-h-screen bg-background-primary flex items-center justify-center">
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gold"></div>
+    </div>
+  );
+}
+
+function AppContent() {
+  const { isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
+
+  if (isLoading) {
+    return <LoadingScreen />;
+  }
+
+  return (
+    <>
+      <Routes>
+        {/* Rutas públicas - accesibles sin auth */}
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
+        <Route path="/barbers/:id" element={<BarberPublicPage />} />
+        <Route path="/barbers" element={<BarberListPage />} />
+        <Route path="/search" element={<BarberListPage />} />
+        <Route path="/booking/:id" element={<BookingPage />} />
+        
+        {/* Rutas privadas - requieren auth */}
+        <Route path="/appointments" element={<AppointmentsPage />} />
+        <Route path="/barber-profile" element={isAuthenticated ? <BarberManagePage /> : <Navigate to="/login" state={{ from: location }} replace />} />
+        <Route path="/profile" element={isAuthenticated ? <ProfilePage /> : <Navigate to="/login" state={{ from: location }} replace />} />
+        
+        {/* Redirección por defecto */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
+  );
+}
 
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
-            <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
-            <Route path="/barber/:id" element={<BarberPublicPage />} />
-            <Route path="/book/:id" element={<BookingPage />} />
-            <Route path="/appointments" element={<AppointmentsPage />} />
-            <Route path="/barber-profile" element={<BarberManagePage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <AppContent />
         </BrowserRouter>
       </AuthProvider>
     </QueryClientProvider>

@@ -17,9 +17,35 @@ export default {
           900: '#712510',
           950: '#3d1304',
         },
+        gold: {
+          DEFAULT: '#D4AF37',
+          dark: '#B8962E',
+          light: '#E5C76B',
+        },
+        background: {
+          primary: '#1A1A1A',
+          card: '#252525',
+          hover: '#2D2D2D',
+        },
+        border: {
+          DEFAULT: '#333333',
+        },
+        status: {
+          pending: '#F59E0B',
+          accepted: '#3B82F6',
+          en_camino: '#F97316',
+          arriving: '#F97316',
+          en_servicio: '#8B5CF6',
+          completed: '#10B981',
+          cancelled: '#EF4444',
+          rejected: '#EF4444',
+        },
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
+      },
+      borderRadius: {
+        '2xl': '16px',
       },
     },
   },

@@ -16,7 +16,7 @@ export const appointmentSchema = z.object({
   client_id: z.string().uuid(),
   barber_id: z.string().uuid(),
   barber_profile_id: z.string().uuid(),
-  status: z.enum(['pending', 'accepted', 'rejected', 'completed', 'cancelled']),
+  status: z.enum(['pending', 'accepted', 'rejected', 'completed', 'cancelled', 'en_camino', 'arriving', 'en_servicio']),
   scheduled_at: z.string(),
   notes: z.string().nullable(),
   total_price: z.string(),
@@ -25,6 +25,11 @@ export const appointmentSchema = z.object({
   created_at: z.string(),
   updated_at: z.string(),
   services: z.array(appointmentServiceSchema).default([]),
+  barber_profile: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    primary_photo: z.string().nullable(),
+  }).optional(),
 });
 
 export type Appointment = z.infer<typeof appointmentSchema>;

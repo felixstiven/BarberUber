@@ -4,9 +4,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { registerSchema, type RegisterInput } from '../schemas/auth';
 import { useRegister, useAuth } from '../hooks/use-auth';
-import { Button } from '../components/ui/Button';
-import { Input } from '../components/ui/Input';
-import { Select } from '../components/ui/Select';
 
 export function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
@@ -15,18 +12,22 @@ export function RegisterPage() {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   
-  const defaultRole = searchParams.get('role') || 'client';
+  const defaultRole = (searchParams.get('role') || 'client') as 'client' | 'barber';
 
   const {
     register,
     handleSubmit,
+    setValue,
+    watch,
     formState: { errors },
   } = useForm<RegisterInput>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
-      role: defaultRole as 'client' | 'barber',
+      role: defaultRole,
     },
   });
+
+  const selectedRole = watch('role');
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -45,69 +46,125 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
+    <div className="min-h-screen bg-background-primary px-4 py-8">
+      <div className="max-w-md mx-auto space-y-6">
+        {/* Logo */}
         <div className="text-center">
-          <h2 className="text-3xl font-bold text-gray-900">Crear Cuenta</h2>
-          <p className="mt-2 text-sm text-gray-600">
+          <h1 className="text-2xl font-bold text-gold">BarberUber</h1>
+        </div>
+
+        {/* Form */}
+        <div className="bg-background-card rounded-2xl p-6 border border-border">
+          <h2 className="text-xl font-bold text-white text-center">Crear Cuenta</h2>
+          <p className="text-gray-400 text-sm text-center mt-2">
             ¿Ya tienes cuenta?{' '}
-            <Link to="/login" className="font-medium text-primary-600 hover:text-primary-500">
+            <Link to="/login" className="text-gold hover:underline">
               Inicia Sesión
             </Link>
           </p>
-        </div>
 
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit(onSubmit)}>
           {error && (
-            <div className="rounded-md bg-red-50 p-4">
-              <p className="text-sm text-red-600">{error}</p>
+            <div className="mt-4 p-3 bg-red-500/20 rounded-xl">
+              <p className="text-red-400 text-sm">{error}</p>
             </div>
           )}
 
-          <div className="space-y-4">
-            <Input
-              label="Nombre Completo"
-              type="text"
-              placeholder="Juan Pérez"
-              error={errors.full_name?.message}
-              {...register('full_name')}
-            />
-            <Input
-              label="Email"
-              type="email"
-              placeholder="tu@email.com"
-              error={errors.email?.message}
-              {...register('email')}
-            />
-            <Input
-              label="Teléfono"
-              type="tel"
-              placeholder="+57 300 123 4567"
-              error={errors.phone?.message}
-              {...register('phone')}
-            />
-            <Input
-              label="Contraseña"
-              type="password"
-              placeholder="••••••••"
-              error={errors.password?.message}
-              {...register('password')}
-            />
-            <Select
-              label="Tipo de Cuenta"
-              options={[
-                { value: 'client', label: 'Cliente' },
-                { value: 'barber', label: 'Barbero' },
-              ]}
-              error={errors.role?.message}
-              {...register('role')}
-            />
-          </div>
+          <form className="mt-6 space-y-4" onSubmit={handleSubmit(onSubmit)}>
+            <div>
+              <label className="block text-gray-400 text-sm mb-2">Nombre Completo</label>
+              <input
+                type="text"
+                placeholder="Juan Pérez"
+                {...register('full_name')}
+                className="w-full bg-background-primary border border-border rounded-xl px-4 py-3 text-white placeholder-gray-500"
+              />
+              {errors.full_name && (
+                <p className="text-red-400 text-xs mt-1">{errors.full_name.message}</p>
+              )}
+            </div>
 
-          <Button type="submit" className="w-full" isLoading={registerMutation.isPending}>
-            Crear Cuenta
-          </Button>
-        </form>
+            <div>
+              <label className="block text-gray-400 text-sm mb-2">Email</label>
+              <input
+                type="email"
+                placeholder="tu@email.com"
+                {...register('email')}
+                className="w-full bg-background-primary border border-border rounded-xl px-4 py-3 text-white placeholder-gray-500"
+              />
+              {errors.email && (
+                <p className="text-red-400 text-xs mt-1">{errors.email.message}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-gray-400 text-sm mb-2">Teléfono</label>
+              <input
+                type="tel"
+                placeholder="+57 300 123 4567"
+                {...register('phone')}
+                className="w-full bg-background-primary border border-border rounded-xl px-4 py-3 text-white placeholder-gray-500"
+              />
+              {errors.phone && (
+                <p className="text-red-400 text-xs mt-1">{errors.phone.message}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-gray-400 text-sm mb-2">Contraseña</label>
+              <input
+                type="password"
+                placeholder="••••••••"
+                {...register('password')}
+                className="w-full bg-background-primary border border-border rounded-xl px-4 py-3 text-white placeholder-gray-500"
+              />
+              {errors.password && (
+                <p className="text-red-400 text-xs mt-1">{errors.password.message}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-gray-400 text-sm mb-2">Tipo de Cuenta</label>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setValue('role', 'client')}
+                  className={`flex-1 py-3 rounded-xl border text-center font-medium transition-colors ${
+                    selectedRole === 'client'
+                      ? 'bg-gold text-black border-gold'
+                      : 'text-white border-border hover:bg-background-hover'
+                  }`}
+                >
+                  Cliente
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setValue('role', 'barber')}
+                  className={`flex-1 py-3 rounded-xl border text-center font-medium transition-colors ${
+                    selectedRole === 'barber'
+                      ? 'bg-gold text-black border-gold'
+                      : 'text-white border-border hover:bg-background-hover'
+                  }`}
+                >
+                  Barbero
+                </button>
+              </div>
+              <input type="hidden" {...register('role')} />
+            </div>
+
+            <button
+              type="submit"
+              disabled={registerMutation.isPending}
+              className="w-full bg-gold hover:bg-gold-dark disabled:bg-gray-600 text-black font-semibold py-4 rounded-2xl transition-colors"
+            >
+              {registerMutation.isPending ? 'Creando...' : 'Crear Cuenta'}
+            </button>
+          </form>
+        </div>
+
+        {/* Back to Home */}
+        <Link to="/" className="block text-center text-gray-400 hover:text-gold">
+          ← Volver al inicio
+        </Link>
       </div>
     </div>
   );

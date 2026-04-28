@@ -1,202 +1,129 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { MainLayout } from '../components/layout/MainLayout';
+import { RoleSwitch } from '../components/shared/RoleSwitch';
+import { StatusBadge, AppointmentStatus } from '../components/ui/StatusBadge';
+import { BottomNav } from '../components/layout/BottomNav';
 import { Button } from '../components/ui/Button';
-import { useAppointments, useAcceptAppointment, useRejectAppointment, useCompleteAppointment, useCancelAppointment } from '../hooks/use-barber';
-import { useAuth } from '../hooks/use-auth';
 
-const statusColors: Record<string, string> = {
-  pending: 'bg-yellow-100 text-yellow-800',
-  accepted: 'bg-blue-100 text-blue-800',
-  rejected: 'bg-red-100 text-red-800',
-  completed: 'bg-green-100 text-green-800',
-  cancelled: 'bg-gray-100 text-gray-800',
-};
+// Mock data
+const clientAppointments = [
+  { id: '1', barberName: 'Carlos Barbero', barberPhoto: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?w=100&h=100&fit=crop', services: 'Corte + Barba', duration: 70, date: 'Vie 23, 10:00 AM', status: 'pending' as AppointmentStatus },
+  { id: '2', barberName: 'Juan Estilo', barberPhoto: 'https://images.unsplash.com/photo-1520338661084-68034d1e227a?w=100&h=100&fit=crop', services: 'Completo', duration: 75, date: 'Jue 22, 2:00 PM', status: 'accepted' as AppointmentStatus },
+];
+
+const ownerAppointments = [
+  { id: '1', clientName: 'Carlos B.', time: '10:00 AM', status: 'accepted' as AppointmentStatus },
+  { id: '2', clientName: 'Juan P.', time: '11:00 AM', status: 'pending' as AppointmentStatus },
+  { id: '3', clientName: 'María G.', time: '2:00 PM', status: 'accepted' as AppointmentStatus },
+];
 
 export function AppointmentsPage() {
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const { data, isLoading, error } = useAppointments();
-  const acceptMutation = useAcceptAppointment();
-  const rejectMutation = useRejectAppointment();
-  const completeMutation = useCompleteAppointment();
-  const cancelMutation = useCancelAppointment();
-  const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'accepted' | 'completed'>('all');
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-  const formatDateTime = (dateStr: string) => {
-    const date = new Date(dateStr);
-    return date.toLocaleString('es-CO', {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-      timeZone: timezone,
-    });
-  };
-
-  if (!user) {
-    navigate('/login');
-    return null;
-  }
-
-  const filteredAppointments = data?.items.filter(app => {
-    if (activeTab === 'all') return true;
-    if (activeTab === 'pending') return app.status === 'pending';
-    if (activeTab === 'accepted') return app.status === 'accepted';
-    if (activeTab === 'completed') return app.status === 'completed';
-    return true;
-  }) || [];
-
-  const handleAccept = async (id: string) => {
-    try {
-      await acceptMutation.mutateAsync(id);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const handleReject = async (id: string) => {
-    try {
-      await rejectMutation.mutateAsync(id);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const handleComplete = async (id: string) => {
-    try {
-      await completeMutation.mutateAsync(id);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const handleCancel = async (id: string) => {
-    if (!confirm('¿Estás seguro de cancelar esta cita?')) return;
-    try {
-      await cancelMutation.mutateAsync(id);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  if (isLoading) {
-    return (
-      <MainLayout>
-        <div className="flex justify-center py-12">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
-        </div>
-      </MainLayout>
-    );
-  }
-
-  if (error) {
-    return (
-      <MainLayout>
-        <div className="text-center py-12">
-          <p className="text-red-600">Error al cargar las citas</p>
-        </div>
-      </MainLayout>
-    );
-  }
-
-  const isBarber = user?.role === 'barber';
+  const [role, setRole] = useState<'cliente' | 'dueño'>('cliente');
+  const [clientTab, setClientTab] = useState<'prox' | 'hist'>('prox');
 
   return (
-    <MainLayout>
-      <div className="max-w-4xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold text-gray-900 mb-6">Mis Citas</h1>
-
-        {/* Tabs */}
-        <div className="flex border-b mb-6">
-          {(['all', 'pending', 'accepted', 'completed'] as const).map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2 -mb-px capitalize ${
-                activeTab === tab
-                  ? 'border-b-2 border-primary-600 text-primary-600'
-                  : 'text-gray-500'
-              }`}
-            >
-              {tab === 'all' ? 'Todas' : tab}
-            </button>
-          ))}
+    <div className="min-h-screen bg-background-primary pb-20">
+      {/* Header */}
+      <div className="sticky top-0 z-40 bg-background-primary/95 backdrop-blur-md border-b border-border px-4 py-4">
+        <div className="flex justify-between items-center max-w-6xl mx-auto">
+          <h1 className="text-xl font-bold text-white">
+            {role === 'cliente' ? 'Mis Citas' : 'Panel Dueño'}
+          </h1>
+          <RoleSwitch value={role} onChange={setRole} />
         </div>
-
-        {/* Appointments List */}
-        {filteredAppointments.length === 0 ? (
-          <div className="text-center py-12 bg-white rounded-lg shadow">
-            <p className="text-gray-500">No hay citas</p>
-            {!isBarber && (
-              <Link to="/">
-                <Button variant="outline" className="mt-4">
-                  Buscar Barberos
-                </Button>
-              </Link>
-            )}
+        
+        {role === 'cliente' ? (
+          <div className="flex gap-6 mt-4 max-w-6xl mx-auto border-b border-border px-1">
+            <button 
+              className={`pb-2 text-sm font-medium transition-colors ${clientTab === 'prox' ? 'text-gold border-b-2 border-gold' : 'text-gray-400 hover:text-white'}`}
+              onClick={() => setClientTab('prox')}
+            >
+              Próximas
+            </button>
+            <button 
+              className={`pb-2 text-sm font-medium transition-colors ${clientTab === 'hist' ? 'text-gold border-b-2 border-gold' : 'text-gray-400 hover:text-white'}`}
+              onClick={() => setClientTab('hist')}
+            >
+              Historial
+            </button>
           </div>
         ) : (
-          <div className="space-y-4">
-            {filteredAppointments.map((appointment) => (
-              <div key={appointment.id} className="bg-white rounded-lg shadow p-4">
-                <div className="flex justify-between items-start">
+          <div className="flex gap-6 mt-4 max-w-6xl mx-auto border-b border-border px-1">
+            <button className="pb-2 text-sm font-medium text-gold border-b-2 border-gold">
+              Citas Hoy
+            </button>
+            <button className="pb-2 text-sm font-medium text-gray-400 hover:text-white">
+              Gestión
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="p-4 max-w-3xl mx-auto mt-2">
+        {role === 'cliente' ? (
+          <div className="space-y-4 animate-in fade-in">
+            {clientAppointments.map(apt => (
+              <div key={apt.id} className="bg-background-card rounded-2xl p-4 border border-border">
+                <div className="flex justify-between items-start mb-3">
+                  <StatusBadge status={apt.status} />
+                  <span className="text-gray-400 text-sm font-medium">{apt.date}</span>
+                </div>
+                
+                <div className="flex items-center gap-4 mb-4">
+                  <img src={apt.barberPhoto} alt="Barber" className="w-12 h-12 rounded-full object-cover" />
                   <div>
-                    <h3 className="font-semibold text-gray-900">
-                      Barbero
-                    </h3>
-                    <p className="text-sm text-gray-500">
-                      {formatDateTime(appointment.scheduled_at)}
-                    </p>
+                    <h4 className="text-white font-medium">{apt.barberName}</h4>
+                    <p className="text-sm text-gray-400">{apt.services} ({apt.duration}min)</p>
                   </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${statusColors[appointment.status]}`}>
-                    {appointment.status}
-                  </span>
                 </div>
 
-                {/* Services */}
-                {appointment.services && appointment.services.length > 0 && (
-                  <div className="mt-3 pt-3 border-t">
-                    {appointment.services.map((service, idx) => (
-                      <div key={idx} className="flex justify-between text-sm">
-                        <span>{service.name}</span>
-                        <span>${Number(service.price).toFixed(2)}</span>
-                      </div>
-                    ))}
-                    <div className="flex justify-between font-semibold mt-2">
-                      <span>Total</span>
-                      <span className="text-primary-600">${Number(appointment.total_price).toFixed(2)}</span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Actions */}
-                <div className="mt-4 flex gap-2">
-                  {isBarber && appointment.status === 'pending' && (
-                    <>
-                      <Button size="sm" onClick={() => handleAccept(appointment.id)}>
-                        Aceptar
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => handleReject(appointment.id)}>
-                        Rechazar
-                      </Button>
-                    </>
+                <div className="flex gap-2">
+                  {apt.status === 'pending' && (
+                    <Button variant="danger" size="sm" fullWidth>Cancelar</Button>
                   )}
-                  {isBarber && appointment.status === 'accepted' && (
-                    <Button size="sm" onClick={() => handleComplete(appointment.id)}>
-                      Completar
-                    </Button>
-                  )}
-                  {(appointment.status === 'pending' || appointment.status === 'accepted') && (
-                    <Button size="sm" variant="ghost" onClick={() => handleCancel(appointment.id)}>
-                      Cancelar
-                    </Button>
+                  {apt.status === 'accepted' && (
+                    <Button variant="primary" size="sm" fullWidth>Completar (Simulador)</Button>
                   )}
                 </div>
               </div>
             ))}
           </div>
+        ) : (
+          <div className="space-y-6 animate-in fade-in">
+            <div className="bg-background-card rounded-2xl p-4 border border-border">
+              <h3 className="text-white font-medium mb-4 flex items-center gap-2">
+                <span className="text-xl">📅</span> Vie 23
+              </h3>
+              
+              <div className="space-y-0 divide-y divide-border border-t border-border pt-2">
+                {ownerAppointments.map(apt => (
+                  <div key={apt.id} className="py-4">
+                    <div className="flex justify-between items-center mb-3">
+                      <div className="flex items-center gap-3">
+                        <span className="text-white font-bold min-w-[70px]">{apt.time}</span>
+                        <StatusBadge status={apt.status} />
+                      </div>
+                      <span className="text-gray-300 font-medium">{apt.clientName}</span>
+                    </div>
+                    
+                    <div className="flex gap-2 justify-end">
+                      {apt.status === 'pending' ? (
+                        <>
+                          <Button variant="outline" size="sm" className="px-6 text-red-400 hover:text-red-300 border-red-500/30">Rechazar</Button>
+                          <Button variant="primary" size="sm" className="px-6">Aceptar</Button>
+                        </>
+                      ) : (
+                        <Button variant="secondary" size="sm" className="px-6">Marcar Completada</Button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         )}
       </div>
-    </MainLayout>
+
+      <BottomNav />
+    </div>
   );
 }
