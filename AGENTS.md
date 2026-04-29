@@ -189,7 +189,7 @@ BarberUber/
 | POST | /barbers/{id}/photos | Subir foto |
 | POST | /barbers/{id}/schedule | Agregar horario |
 
-### ❌ /api/appointments/* (NO IMPLEMENTADO)
+### ✅ /api/appointments/* (IMPLEMENTADO)
 ```
 POST   /appointments       # Crear reserva
 GET    /appointments      # Ver mis citas
@@ -200,13 +200,13 @@ PUT    /appointments/{id}/accept   # Aceptar (barber)
 PUT    /appointments/{id}/reject  # Rechazar (barber)
 ```
 
-### ❌ /api/reviews/* (NO IMPLEMENTADO)
+### ✅ /api/reviews/* (IMPLEMENTADO)
 ```
 POST   /reviews           # Crear reseña
 GET    /reviews/barber/{barber_id} # Ver reseñas de barbero
 ```
 
-### ❌ /api/payments/* (NO IMPLEMENTADO)
+### ✅ /api/payments/* (IMPLEMENTADO)
 ```
 POST   /payments/create-intent  # Crear intent de pago
 POST   /payments/confirm       # Confirmar pago
@@ -218,20 +218,15 @@ POST   /payments/webhook        # Webhook de Stripe/MercadoPago
 
 ## 🚫 Lo que NO Existe (Debe Crearse)
 
-### Módulos completos por crear:
-1. **barbers/router.py + service.py + repository.py + schemas.py**
-2. **appointments/** (módulo completo)
-3. **reviews/** (módulo completo)
-4. **payments/** (módulo completo)
-5. **chat/** (módulo para chat interno)
-6. **users/router.py** (gestión de perfil)
+### Módulos por mejorar:
+1. **Frontend** (Conexión completa de todos los módulos)
+2. **chat/** (Refinar módulo para chat interno)
+3. **users/router.py** (gestión de perfil de cliente)
 
 ### Otros archivos faltantes:
-- Frontend (React + TypeScript)
 - Migraciones de Alembic completas
 - Script de seed de datos
 - Tests unitarios
-- Chat interno (anti-evasión)
 
 ---
 
@@ -349,12 +344,12 @@ MERCADOPAGO_ACCESS_TOKEN=
 |-------|--------|-------|
 | Auth | ✅ ~80% | Registro, login, JWT, verificación email |
 | KYC | ✅ ~70% | OTP, upload documentos |
-| Barbers | ⚠️ Modelos | Solo models.py existe |
-| Appointments | ❌ | Debe crearse |
-| Reviews | ❌ | Debe crearse |
-| Payments | ❌ | Debe crearse |
-| Chat | ❌ | Debe crearse |
-| Frontend | ❌ | Solo Dockerfile |
+| Barbers | ✅ ~90% | Perfil, servicios, fotos, horarios |
+| Appointments | ✅ ~90% | Creación, listado, estados (aceptar/rechazar) |
+| Reviews | ✅ ~80% | Calificaciones y comentarios |
+| Payments | ✅ ~70% | Registro y confirmación de pagos |
+| Chat | ✅ ~70% | Chat interno por cita |
+| Frontend | ⚠️ ~30% | Estructura básica y UI lista, falta conexión real |
 | DevOps | ✅ ~70% | Docker, Nginx, configs |
 
-**Progreso estimado: ~25-30%**
+**Progreso estimado: ~65-70%**

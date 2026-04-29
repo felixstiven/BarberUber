@@ -13,6 +13,7 @@ import { ProfilePage } from './pages/ProfilePage';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './hooks/use-auth';
 import { BarberListPage } from './pages/BarberListPage';
+import { type ReactNode } from 'react';
 
 function LoadingScreen() {
   return (
@@ -22,36 +23,87 @@ function LoadingScreen() {
   );
 }
 
-function AppContent() {
-  const { isAuthenticated, isLoading } = useAuth();
+interface ProtectedRouteProps {
+  children: ReactNode;
+  allowedRoles?: string[];
+}
+
+function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
+  const { isAuthenticated, user, isLoading } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
     return <LoadingScreen />;
   }
 
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (allowedRoles && user && !allowedRoles.includes(user.role)) {
+    return <Navigate to="/" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+function AppContent() {
+  const { isLoading } = useAuth();
+
+  if (isLoading) {
+    return <LoadingScreen />;
+  }
+
   return (
-    <>
-      <Routes>
-        {/* Rutas públicas - accesibles sin auth */}
-        <Route path="/" element={<HomePage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
-        <Route path="/barbers/:id" element={<BarberPublicPage />} />
-        <Route path="/barbers" element={<BarberListPage />} />
-        <Route path="/search" element={<BarberListPage />} />
-        <Route path="/booking/:id" element={<BookingPage />} />
-        
-        {/* Rutas privadas - requieren auth */}
-        <Route path="/appointments" element={<AppointmentsPage />} />
-        <Route path="/barber-profile" element={isAuthenticated ? <BarberManagePage /> : <Navigate to="/login" state={{ from: location }} replace />} />
-        <Route path="/profile" element={isAuthenticated ? <ProfilePage /> : <Navigate to="/login" state={{ from: location }} replace />} />
-        
-        {/* Redirección por defecto */}
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-    </>
+    <Routes>
+      {/* Rutas públicas */}
+      <Route path="/" element={<HomePage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
+      <Route path="/barbers/:id" element={<BarberPublicPage />} />
+      <Route path="/barbers" element={<BarberListPage />} />
+      <Route path="/search" element={<BarberListPage />} />
+      
+      {/* Rutas privadas para clientes */}
+      <Route 
+        path="/booking/:id" 
+        element={
+          <ProtectedRoute allowedRoles={['client']}>
+            <BookingPage />
+          </ProtectedRoute>
+        } 
+      />
+      <Route 
+        path="/appointments" 
+        element={
+          <ProtectedRoute>
+            <AppointmentsPage />
+          </ProtectedRoute>
+        } 
+      />
+      <Route 
+        path="/profile" 
+        element={
+          <ProtectedRoute>
+            <ProfilePage />
+          </ProtectedRoute>
+        } 
+      />
+      
+      {/* Rutas exclusivas para barberos */}
+      <Route 
+        path="/barber-profile" 
+        element={
+          <ProtectedRoute allowedRoles={['barber']}>
+            <BarberManagePage />
+          </ProtectedRoute>
+        } 
+      />
+      
+      {/* Redirección por defecto */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 

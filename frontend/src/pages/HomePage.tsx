@@ -1,56 +1,62 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { MapPin, Navigation } from 'lucide-react';
-import { useQuery } from '@tanstack/react-query';
+import { MapPin, Navigation, Loader2 } from 'lucide-react';
 import { BarberCard } from '../components/barber/BarberCard';
 import { ToggleSwitch } from '../components/ui/ToggleSwitch';
 import { BottomNav } from '../components/layout/BottomNav';
 import { useAuth } from '../hooks/use-auth';
-
-// Mock function until hooks are ready
-const fetchBarbers = async () => {
-  return [
-    { id: '1', name: 'Carlos Barbero', rating: 4.5, reviewCount: 32, address: 'Cra 10 #20-30', priceRange: '$45.000', distance: '1.5km', serviceType: 'local' as const, isKycVerified: true },
-    { id: '2', name: 'Juan Estilo', rating: 4.8, reviewCount: 56, address: 'Calle 45 #10-15', priceRange: '$40.000', distance: '2.1km', serviceType: 'domicilio' as const, isKycVerified: false },
-    { id: '3', name: 'Andrés Cortes', rating: 4.9, reviewCount: 112, address: 'Av 19 #100-20', priceRange: '$50.000', distance: '0.5km', serviceType: 'ambos' as const, isKycVerified: true },
-    { id: '4', name: 'Barberia VIP', rating: 4.2, reviewCount: 15, address: 'Calle 100 #15-20', priceRange: '$35.000', distance: '3km', serviceType: 'local' as const, isKycVerified: true },
-  ];
-};
+import { useBarbers } from '../hooks/use-barber';
 
 export function HomePage() {
   const [serviceType, setServiceType] = useState<'local' | 'domicilio'>('local');
-  const [locationStr] = useState('Bogotá, Colombia');
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
-  const { data: barbers, isLoading } = useQuery({
-    queryKey: ['barbers', serviceType],
-    queryFn: fetchBarbers,
+  const { data, isLoading } = useBarbers({
+    limit: 4,
+    is_active: true
   });
 
+  const barbers = data?.items || [];
+
   return (
-    <div className="min-h-screen bg-background-primary pb-20">
+    <div className="min-h-screen bg-background-primary pb-24">
       {/* Header */}
-      <div className="px-4 pt-6 pb-2 flex justify-between items-center max-w-6xl mx-auto">
-        <h1 className="text-xl font-bold text-gold">BarberUber</h1>
+      <div className="px-6 pt-8 pb-2 flex justify-between items-center max-w-6xl mx-auto">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 bg-gold rounded-lg flex items-center justify-center">
+            <span className="text-black font-black text-xs">BU</span>
+          </div>
+          <h1 className="text-xl font-black text-white tracking-tighter">BarberUber</h1>
+        </div>
+        
         {!isAuthenticated ? (
-          <div className="flex gap-2">
-            <Link to="/login" className="text-gray-400 text-sm hover:text-white px-3 py-2 font-medium">
-              Ingresar
-            </Link>
-          </div>
+          <Link 
+            to="/login" 
+            className="bg-background-card border border-border text-white text-sm hover:border-gold/50 px-5 py-2.5 rounded-2xl font-bold transition-all"
+          >
+            Ingresar
+          </Link>
         ) : (
-          <div className="w-8 h-8 rounded-full bg-background-card border border-border overflow-hidden">
-            <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Felix" alt="Avatar" />
-          </div>
+          <Link to="/profile" className="group flex items-center gap-3 bg-background-card border border-border p-1.5 pr-4 rounded-2xl hover:border-gold/30 transition-all">
+            <div className="w-8 h-8 rounded-xl bg-gold/10 border border-gold/20 overflow-hidden flex items-center justify-center">
+              <img 
+                src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.full_name}`} 
+                alt="Avatar" 
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <span className="text-xs font-bold text-white group-hover:text-gold transition-colors">{user?.full_name.split(' ')[0]}</span>
+          </Link>
         )}
       </div>
 
-      <div className="px-4 max-w-6xl mx-auto mt-6">
+      <div className="px-6 max-w-6xl mx-auto mt-10">
         {/* Hero */}
-        <div className="text-center">
-          <h2 className="text-3xl font-bold text-white mb-6">
-            Encuentra tu estilo
+        <div className="text-center mb-12">
+          <h2 className="text-4xl md:text-5xl font-black text-white mb-8 tracking-tight">
+            Tu estilo, <br />
+            <span className="text-gold">donde quieras.</span>
           </h2>
 
           <ToggleSwitch 
@@ -58,41 +64,54 @@ export function HomePage() {
             rightLabel="A domicilio" 
             value={serviceType} 
             onChange={setServiceType}
-            className="mb-6"
+            className="mb-8 mx-auto"
           />
 
           <div 
-            className="flex items-center gap-2 bg-background-card border border-border rounded-xl px-4 py-3 max-w-md mx-auto cursor-text"
-            onClick={() => navigate('/search')}
+            className="flex items-center gap-4 bg-background-card border border-border rounded-3xl px-6 py-4 max-w-md mx-auto cursor-pointer hover:border-gold/50 hover:shadow-xl hover:shadow-gold/5 transition-all group"
+            onClick={() => navigate('/barbers')}
           >
-            <MapPin className="w-5 h-5 text-gold flex-shrink-0" />
-            <div className="flex-1 text-left">
-              <p className="text-xs text-gray-400">¿Dónde estás?</p>
-              <p className="text-sm text-white font-medium">{locationStr}</p>
+            <div className="p-2 bg-gold/10 rounded-xl group-hover:bg-gold transition-colors">
+              <MapPin className="w-5 h-5 text-gold group-hover:text-black transition-colors" />
             </div>
-            <Navigation className="w-4 h-4 text-gray-500" />
+            <div className="flex-1 text-left">
+              <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest">¿Dónde estás?</p>
+              <p className="text-sm text-white font-bold">Explorar barberos cerca</p>
+            </div>
+            <Navigation className="w-4 h-4 text-gray-600 group-hover:text-gold transition-colors" />
           </div>
         </div>
 
         {/* Barberos Destacados */}
-        <div className="mt-10">
-          <div className="flex justify-between items-end mb-4">
-            <h3 className="text-base font-semibold text-white tracking-wide">
-              BARBEROS DESTACADOS
+        <div className="mt-16">
+          <div className="flex justify-between items-center mb-8">
+            <h3 className="text-xs font-black text-gray-500 uppercase tracking-[0.3em]">
+              RECOMENDADOS
             </h3>
-            <Link to="/barbers" className="text-sm text-gold hover:underline">
-              Ver todos
+            <Link to="/barbers" className="text-xs font-bold text-gold hover:text-gold-light flex items-center gap-1 transition-colors">
+              VER TODOS <Navigation className="w-3 h-3 rotate-90" />
             </Link>
           </div>
 
           {isLoading ? (
-            <div className="flex justify-center py-12">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gold"></div>
+            <div className="flex flex-col items-center justify-center py-20 gap-4">
+              <Loader2 className="w-8 h-8 text-gold animate-spin" />
+              <p className="text-gray-500 text-sm font-medium">Buscando los mejores...</p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4">
-              {barbers?.map((barber) => (
-                <BarberCard key={barber.id} {...barber} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {barbers.map((barber) => (
+                <BarberCard 
+                  key={barber.id} 
+                  id={barber.id}
+                  name={barber.name}
+                  photo={barber.primary_photo}
+                  rating={barber.avg_rating || 5.0}
+                  reviewCount={barber.review_count}
+                  address={barber.city || 'Ciudad no especificada'}
+                  isKycVerified={barber.kyc_status === 'approved'}
+                  className="animate-in fade-in slide-in-from-bottom-4 duration-700"
+                />
               ))}
             </div>
           )}

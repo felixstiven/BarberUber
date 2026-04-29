@@ -1,5 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { CheckCircle2, XCircle, Mail, ChevronRight } from 'lucide-react';
+import { apiClient } from '../lib/api';
 
 type VerifyStatus = 'loading' | 'success' | 'error';
 
@@ -14,32 +16,16 @@ export function VerifyEmailPage() {
     verified.current = true;
 
     const verifyEmail = async () => {
-      console.log('[VerifyEmail] Token from params:', token);
-
       if (!token) {
         setStatus('error');
-        setErrorMessage('Token no proporcionado');
+        setErrorMessage('Token de verificación no encontrado.');
         return;
       }
 
       try {
-        const response = await fetch('/api/auth/verify-email/' + token, {
-          method: 'GET',
-        });
-        
-        console.log('[VerifyEmail] Response status:', response.status);
-        const data = await response.json();
-        console.log('[VerifyEmail] Response data:', data);
-        
-        if (!response.ok || response.status !== 200) {
-          setStatus('error');
-          setErrorMessage(data.detail || 'Error al verificar email');
-          return;
-        }
-        
+        await apiClient(`/auth/verify-email/${token}`);
         setStatus('success');
       } catch (error) {
-        console.log('[VerifyEmail] Catch error:', error);
         setStatus('error');
         setErrorMessage(error instanceof Error ? error.message : 'Error al verificar email');
       }
@@ -48,59 +34,68 @@ export function VerifyEmailPage() {
     verifyEmail();
   }, [token]);
 
-  if (status === 'loading') {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-md w-full space-y-8 text-center">
-          <div className="animate-pulse">
-            <div className="h-8 w-8 border-4 border-primary-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-            <p className="mt-4 text-gray-600">Verificando tu email...</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (status === 'error') {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-md w-full space-y-8 text-center">
-          <div className="mx-auto h-12 w-12 rounded-full bg-red-100 flex items-center justify-center">
-            <svg className="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </div>
-          <h2 className="mt-6 text-2xl font-bold text-gray-900">Error al verificar email</h2>
-          <p className="text-sm text-gray-600">{errorMessage}</p>
-          <Link
-            to="/login"
-            className="mt-4 inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700"
-          >
-            Volver al inicio de sesión
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8 text-center">
-        <div className="mx-auto h-12 w-12 rounded-full bg-green-100 flex items-center justify-center">
-          <svg className="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
+    <div className="min-h-screen bg-background-primary flex items-center justify-center p-6">
+      <div className="max-w-md w-full">
+        <div className="bg-background-card rounded-3xl p-8 border border-border shadow-2xl relative overflow-hidden text-center">
+          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-gold/50 to-transparent"></div>
+
+          {status === 'loading' && (
+            <div className="space-y-6 py-8 animate-in fade-in duration-500">
+              <div className="relative mx-auto w-20 h-20">
+                <div className="absolute inset-0 border-4 border-gold/20 rounded-full"></div>
+                <div className="absolute inset-0 border-4 border-gold border-t-transparent rounded-full animate-spin"></div>
+                <Mail className="absolute inset-0 m-auto w-8 h-8 text-gold" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold text-white mb-2">Verificando Email</h2>
+                <p className="text-gray-400">Estamos validando tu dirección de correo electrónico...</p>
+              </div>
+            </div>
+          )}
+
+          {status === 'success' && (
+            <div className="space-y-6 py-8 animate-in zoom-in duration-500">
+              <div className="mx-auto w-20 h-20 bg-emerald-500/10 rounded-full flex items-center justify-center">
+                <CheckCircle2 className="w-10 h-10 text-emerald-500" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold text-white mb-2">¡Todo listo!</h2>
+                <p className="text-gray-400">Tu email ha sido verificado con éxito. Ya puedes disfrutar de BarberUber.</p>
+              </div>
+              <Link
+                to="/login"
+                className="inline-flex items-center justify-center gap-2 w-full bg-gold hover:bg-gold-dark text-black font-bold py-4 rounded-2xl transition-all shadow-lg shadow-gold/20"
+              >
+                Ir al Inicio de Sesión <ChevronRight className="w-5 h-5" />
+              </Link>
+            </div>
+          )}
+
+          {status === 'error' && (
+            <div className="space-y-6 py-8 animate-in slide-in-from-top-4 duration-500">
+              <div className="mx-auto w-20 h-20 bg-red-500/10 rounded-full flex items-center justify-center">
+                <XCircle className="w-10 h-10 text-red-500" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold text-white mb-2">Verificación fallida</h2>
+                <p className="text-red-400 font-medium text-sm bg-red-500/5 p-3 rounded-xl border border-red-500/10">{errorMessage}</p>
+                <p className="text-gray-500 text-sm mt-4">El enlace puede haber expirado o ser inválido.</p>
+              </div>
+              <div className="flex flex-col gap-3">
+                <Link
+                  to="/login"
+                  className="inline-flex items-center justify-center w-full bg-background-primary border border-border text-white hover:border-gold/50 font-bold py-4 rounded-2xl transition-all"
+                >
+                  Volver al Login
+                </Link>
+                <Link to="/" className="text-gold text-sm font-bold hover:underline">
+                  Contactar soporte
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
-        <h2 className="mt-6 text-2xl font-bold text-gray-900">¡Email verificado!</h2>
-        <p className="text-sm text-gray-600">
-          Tu cuenta ha sido verificada exitosamente. Ahora puedes iniciar sesión.
-        </p>
-        <Link
-          to="/login"
-          className="mt-4 inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700"
-        >
-          Iniciar sesión
-        </Link>
       </div>
     </div>
   );

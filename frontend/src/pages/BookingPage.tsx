@@ -1,43 +1,54 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Loader2, Calendar as CalendarIcon, CheckCircle2, AlertCircle } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { ServiceChip, TimeSlot } from '../components/booking/BookingComponents';
-
-// Mock data
-const barberServices = [
-  { id: 's1', name: 'Corte clásico', price: 45000, duration: 45 },
-  { id: 's2', name: 'Barba', price: 25000, duration: 30 },
-  { id: 's3', name: 'Completo', price: 70000, duration: 75 },
-];
-
-const availableDates = [
-  { date: 'Vie 23', available: true },
-  { date: 'Sab 24', available: true },
-  { date: 'Dom 25', available: false },
-  { date: 'Lun 26', available: true },
-  { date: 'Martes 27', available: true },
-
-];
-
-const availableTimes = [
-  { time: '9:00 AM', isAvailable: false },
-  { time: '10:00 AM', isAvailable: true },
-  { time: '11:00 AM', isAvailable: true },
-  { time: '1:00 PM', isAvailable: true },
-  { time: '2:00 PM', isAvailable: true },
-  { time: '3:00 PM', isAvailable: false },
-  { time: '4:00 PM', isAvailable: true },
-];
+import { useBarber, useCreateAppointment } from '../hooks/use-barber';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 export function BookingPage() {
-  useParams(); // Para mantener el hook si luego se usa, o removerlo si prefieres
+  const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { data: barber, isLoading: isLoadingBarber, error: barberError } = useBarber(id || '');
+  const createAppointment = useCreateAppointment();
 
   const [step, setStep] = useState<1 | 2>(1);
-  const [selectedServices, setSelectedServices] = useState<string[]>(['s1', 's2']); // Pre-selected for demo
-  const [selectedDate, setSelectedDate] = useState<string>('Vie 23');
+  const [selectedServices, setSelectedServices] = useState<string[]>([]);
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [selectedTime, setSelectedTime] = useState<string>('');
+
+  if (isLoadingBarber) {
+    return (
+      <div className="min-h-screen bg-background-primary flex flex-col items-center justify-center p-4">
+        <Loader2 className="w-12 h-12 text-gold animate-spin mb-4" />
+        <p className="text-gray-400 font-medium animate-pulse">Cargando servicios del barbero...</p>
+      </div>
+    );
+  }
+
+  if (barberError || !barber) {
+    return (
+      <div className="min-h-screen bg-background-primary flex flex-col items-center justify-center p-6 text-center">
+        <AlertCircle className="w-16 h-16 text-red-500 mb-4" />
+        <h2 className="text-white font-bold text-xl mb-2">Error al cargar el barbero</h2>
+        <p className="text-gray-400 mb-6">No pudimos obtener la información necesaria para la reserva.</p>
+        <Button onClick={() => navigate(-1)}>Volver</Button>
+      </div>
+    );
+  }
+
+  const barberServices = barber.services || [];
+  
+  const availableDates = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() + i);
+    return d;
+  });
+
+  const availableTimes = [
+    '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00'
+  ];
 
   const toggleService = (serviceId: string) => {
     setSelectedServices(prev =>
@@ -49,32 +60,53 @@ export function BookingPage() {
 
   const calculateTotal = () => {
     const selected = barberServices.filter(s => selectedServices.includes(s.id));
-    const totalPrice = selected.reduce((acc, curr) => acc + curr.price, 0);
-    const totalDuration = selected.reduce((acc, curr) => acc + curr.duration, 0);
+    const totalPrice = selected.reduce((acc, curr) => acc + Number(curr.price), 0);
+    const totalDuration = selected.reduce((acc, curr) => acc + curr.duration_minutes, 0);
 
     return {
-      price: new Intl.NumberFormat('es-CO',
-        {
-          style: 'currency',
-          currency: 'COP',
-          minimumFractionDigits: 0
-        }
-      ).format(totalPrice),
+      price: new Intl.NumberFormat('es-CO', {
+        style: 'currency',
+        currency: 'COP',
+        minimumFractionDigits: 0
+      }).format(totalPrice),
+      totalPrice,
       duration: totalDuration
     };
   };
 
   const { price, duration } = calculateTotal();
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (step === 1) {
       if (selectedServices.length === 0) return;
       setStep(2);
     } else {
       if (!selectedTime) return;
-      // Navigate to success or payment
-      alert('¡Cita confirmada! (Mockup)');
-      navigate('/appointments');
+      
+      try {
+        const scheduledAt = new Date(selectedDate);
+        const [hours, minutes] = selectedTime.split(':');
+        scheduledAt.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+
+        await createAppointment.mutateAsync({
+          barber_id: barber.user_id,
+          barber_profile_id: barber.id,
+          scheduled_at: scheduledAt.toISOString(),
+          services: selectedServices.map(id => {
+            const s = barberServices.find(s => s.id === id)!;
+            return {
+              service_id: s.id,
+              name: s.name,
+              price: Number(s.price),
+              duration_minutes: s.duration_minutes
+            };
+          })
+        });
+
+        navigate('/appointments');
+      } catch (err) {
+        console.error(err);
+      }
     }
   };
 
@@ -88,98 +120,160 @@ export function BookingPage() {
 
   return (
     <div className="min-h-screen bg-background-primary pb-32">
-      {/* Header */}
       <div className="sticky top-0 z-40 bg-background-primary/95 backdrop-blur-md border-b border-border">
         <div className="flex items-center justify-between p-4 max-w-3xl mx-auto">
-          <button onClick={handleBack} className="p-2 -ml-2 text-white hover:bg-background-hover rounded-full">
+          <button onClick={handleBack} className="p-2 -ml-2 text-white hover:bg-background-hover rounded-full transition-colors">
             <ChevronLeft className="w-6 h-6" />
           </button>
-          <span className="text-gray-400 text-sm font-medium">Paso {step} de 2</span>
-          <div className="w-8"></div> {/* Spacer for centering */}
+          <div className="flex flex-col items-center">
+            <span className="text-white font-bold">{barber.name}</span>
+            <span className="text-gray-500 text-xs font-medium">Paso {step} de 2</span>
+          </div>
+          <div className="w-10"></div>
         </div>
       </div>
 
       <div className="p-4 max-w-3xl mx-auto mt-2">
         {step === 1 ? (
           <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-            <h2 className="text-2xl font-bold text-white mb-6">Selecciona los servicios</h2>
-            <div className="space-y-3 mb-8">
-              {barberServices.map(service => (
-                <ServiceChip
-                  key={service.id}
-                  name={service.name}
-                  price={service.price}
-                  duration={service.duration}
-                  isSelected={selectedServices.includes(service.id)}
-                  onSelect={() => toggleService(service.id)}
-                />
-              ))}
+            <div className="mb-6">
+              <h2 className="text-2xl font-black text-white mb-1">Selecciona servicios</h2>
+              <p className="text-gray-400">Elige uno o más servicios para tu cita.</p>
+            </div>
+            
+            <div className="space-y-4 mb-8">
+              {barberServices.length > 0 ? (
+                barberServices.map(service => (
+                  <ServiceChip
+                    key={service.id}
+                    name={service.name}
+                    price={Number(service.price)}
+                    duration={service.duration_minutes}
+                    isSelected={selectedServices.includes(service.id)}
+                    onSelect={() => toggleService(service.id)}
+                  />
+                ))
+              ) : (
+                <div className="bg-background-card border border-border rounded-3xl p-8 text-center">
+                  <p className="text-gray-400">Este barbero no tiene servicios registrados.</p>
+                </div>
+              )}
             </div>
 
-            <div className="bg-background-card rounded-2xl p-5 border border-border mt-auto">
-              <div className="flex justify-between items-center">
-                <span className="text-gray-400">Total ({duration}min)</span>
-                <span className="text-xl font-bold text-white">{price}</span>
+            {selectedServices.length > 0 && (
+              <div className="bg-gradient-to-r from-gold/20 to-background-card rounded-3xl p-6 border border-gold/30 shadow-lg shadow-gold/5">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <p className="text-xs font-bold text-gold uppercase tracking-widest mb-1">Resumen parcial</p>
+                    <p className="text-gray-300 text-sm">{selectedServices.length} servicios • {duration} min</p>
+                  </div>
+                  <span className="text-2xl font-black text-white">{price}</span>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         ) : (
           <div className="animate-in fade-in slide-in-from-right-4 duration-300">
-            <h2 className="text-2xl font-bold text-white mb-6">Selecciona fecha y hora</h2>
-
-            {/* Date Selector Horizontal Scroll */}
-            <div className="flex gap-3 overflow-x-auto pb-4 hide-scrollbar mb-4">
-              {availableDates.map(date => (
-                <button
-                  key={date.date}
-                  disabled={!date.available}
-                  onClick={() => setSelectedDate(date.date)}
-                  className={`flex-shrink-0 flex flex-col items-center justify-center w-20 h-24 rounded-2xl border transition-all ${selectedDate === date.date
-                    ? 'bg-gold border-gold text-black shadow-md'
-                    : date.available
-                      ? 'bg-background-card border-border text-white hover:border-gold/50'
-                      : 'bg-background-card/30 border-border/30 text-gray-600 cursor-not-allowed'
-                    }`}
-                >
-                  <span className={`text-xs font-medium mb-1 ${selectedDate === date.date ? 'text-black/70' : 'text-gray-400'}`}>
-                    {date.date.split(' ')[0]}
-                  </span>
-                  <span className="text-2xl font-bold">{date.date.split(' ')[1]}</span>
-                </button>
-              ))}
+            <div className="mb-6">
+              <h2 className="text-2xl font-black text-white mb-1">Fecha y hora</h2>
+              <p className="text-gray-400">¿Cuándo quieres tu corte?</p>
             </div>
 
-            <h3 className="text-white font-medium mb-4 flex items-center gap-2">
-              <span className="text-xl">📅</span> {selectedDate}
-            </h3>
+            <div className="flex gap-3 overflow-x-auto pb-4 hide-scrollbar mb-8">
+              {availableDates.map(date => {
+                const isSelected = format(selectedDate, 'yyyy-MM-dd') === format(date, 'yyyy-MM-dd');
+                return (
+                  <button
+                    key={date.toISOString()}
+                    onClick={() => setSelectedDate(date)}
+                    className={`flex-shrink-0 flex flex-col items-center justify-center w-20 h-24 rounded-2xl border transition-all duration-300 ${isSelected
+                      ? 'bg-gold border-gold text-black shadow-lg shadow-gold/20 scale-105'
+                      : 'bg-background-card border-border text-white hover:border-gold/50'
+                      }`}
+                  >
+                    <span className={`text-[10px] font-black uppercase tracking-tighter mb-1 ${isSelected ? 'text-black/60' : 'text-gray-500'}`}>
+                      {format(date, 'EEE', { locale: es })}
+                    </span>
+                    <span className="text-2xl font-black">{format(date, 'dd')}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-            {/* Time Grid */}
-            <div className="grid grid-cols-3 gap-3">
-              {availableTimes.map(time => (
-                <TimeSlot
-                  key={time.time}
-                  time={time.time}
-                  isAvailable={time.isAvailable}
-                  isSelected={selectedTime === time.time}
-                  onSelect={() => setSelectedTime(time.time)}
-                />
-              ))}
+            <div className="bg-background-card border border-border rounded-3xl p-6 mb-8">
+              <h3 className="text-white font-bold mb-6 flex items-center gap-3">
+                <div className="p-2 bg-gold/10 rounded-lg">
+                  <CalendarIcon className="w-5 h-5 text-gold" />
+                </div>
+                {format(selectedDate, "EEEE, d 'de' MMMM", { locale: es })}
+              </h3>
+
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                {availableTimes.map(time => (
+                  <TimeSlot
+                    key={time}
+                    time={time}
+                    isAvailable={true}
+                    isSelected={selectedTime === time}
+                    onSelect={() => setSelectedTime(time)}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-background-card border border-border rounded-3xl p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2 bg-gold/10 rounded-lg">
+                  <CheckCircle2 className="w-5 h-5 text-gold" />
+                </div>
+                <h4 className="text-white font-bold">Detalles de la reserva</h4>
+              </div>
+              <div className="space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">Servicios:</span>
+                  <span className="text-white font-medium">{selectedServices.length} seleccionados</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">Duración estimada:</span>
+                  <span className="text-white font-medium">{duration} minutos</span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-border/50 mt-2">
+                  <span className="text-white font-bold">Total a pagar:</span>
+                  <span className="text-gold font-black text-lg">{price}</span>
+                </div>
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {/* Floating Continue Button */}
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-background-primary via-background-primary/90 to-transparent pt-12 z-40">
+      <div className="fixed bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-background-primary via-background-primary/90 to-transparent pt-12 z-40">
         <div className="max-w-3xl mx-auto">
           <Button
             fullWidth
             size="lg"
             onClick={handleNext}
-            disabled={(step === 1 && selectedServices.length === 0) || (step === 2 && !selectedTime)}
+            disabled={
+              (step === 1 && selectedServices.length === 0) || 
+              (step === 2 && !selectedTime) ||
+              createAppointment.isPending
+            }
+            className="shadow-xl shadow-gold/20 py-6 text-lg"
           >
-            {step === 1 ? 'Continuar' : 'Confirmar Reserva'}
+            {createAppointment.isPending ? (
+              <Loader2 className="w-6 h-6 animate-spin" />
+            ) : step === 1 ? (
+              'Continuar a fecha y hora'
+            ) : (
+              'Confirmar Reserva'
+            )}
           </Button>
+          
+          {createAppointment.error && (
+            <p className="text-red-500 text-xs text-center mt-3 font-medium">
+              {(createAppointment.error as any).message || 'Error al crear la reserva. Intenta de nuevo.'}
+            </p>
+          )}
         </div>
       </div>
     </div>

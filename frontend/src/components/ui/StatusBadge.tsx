@@ -1,43 +1,57 @@
 import { cn } from '../../lib/utils';
-import { Clock, CheckCircle2, Truck, Scissors, XCircle } from 'lucide-react';
 
-export type AppointmentStatus = 
-  | 'pending' 
-  | 'accepted' 
-  | 'en_camino' 
-  | 'llegando' 
-  | 'en_servicio' 
-  | 'completed' 
-  | 'cancelled' 
-  | 'rejected';
+export type AppointmentStatus = 'pending' | 'accepted' | 'rejected' | 'completed' | 'cancelled' | 'en_camino' | 'arriving' | 'en_servicio';
 
-export interface StatusBadgeProps {
+interface StatusBadgeProps {
   status: AppointmentStatus;
   className?: string;
 }
 
-const statusConfig: Record<AppointmentStatus, { label: string; className: string; icon: React.ElementType }> = {
-  pending: { label: 'Pendiente', className: 'bg-status-pending/10 text-status-pending border-status-pending/20', icon: Clock },
-  accepted: { label: 'Aceptada', className: 'bg-status-accepted/10 text-status-accepted border-status-accepted/20', icon: CheckCircle2 },
-  en_camino: { label: 'En Camino', className: 'bg-status-en_camino/10 text-status-en_camino border-status-en_camino/20', icon: Truck },
-  llegando: { label: 'Llegando', className: 'bg-status-arriving/10 text-status-arriving border-status-arriving/20', icon: Truck },
-  en_servicio: { label: 'En Servicio', className: 'bg-status-en_servicio/10 text-status-en_servicio border-status-en_servicio/20', icon: Scissors },
-  completed: { label: 'Completada', className: 'bg-status-completed/10 text-status-completed border-status-completed/20', icon: CheckCircle2 },
-  cancelled: { label: 'Cancelada', className: 'bg-status-cancelled/10 text-status-cancelled border-status-cancelled/20', icon: XCircle },
-  rejected: { label: 'Rechazada', className: 'bg-status-rejected/10 text-status-rejected border-status-rejected/20', icon: XCircle },
+const statusMap: Record<AppointmentStatus, { label: string; classes: string }> = {
+  pending: {
+    label: 'Pendiente',
+    classes: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+  },
+  accepted: {
+    label: 'Confirmada',
+    classes: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
+  },
+  rejected: {
+    label: 'Rechazada',
+    classes: 'bg-red-500/10 text-red-500 border-red-500/20',
+  },
+  completed: {
+    label: 'Completada',
+    classes: 'bg-blue-500/10 text-blue-500 border-blue-500/20',
+  },
+  cancelled: {
+    label: 'Cancelada',
+    classes: 'bg-gray-500/10 text-gray-500 border-gray-500/20',
+  },
+  en_camino: {
+    label: 'En camino',
+    classes: 'bg-indigo-500/10 text-indigo-500 border-indigo-500/20',
+  },
+  arriving: {
+    label: 'Llegando',
+    classes: 'bg-purple-500/10 text-purple-500 border-purple-500/20',
+  },
+  en_servicio: {
+    label: 'En servicio',
+    classes: 'bg-gold/10 text-gold border-gold/20',
+  },
 };
 
 export function StatusBadge({ status, className }: StatusBadgeProps) {
-  const config = statusConfig[status] || statusConfig.pending;
-  const Icon = config.icon;
+  const config = statusMap[status] || statusMap.pending;
+
 
   return (
     <span className={cn(
       'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border',
-      config.className,
+      config.classes,
       className
     )}>
-      <Icon className="w-3.5 h-3.5" />
       {config.label}
     </span>
   );
